@@ -70,6 +70,39 @@ def connectors_disconnect(name: str) -> None:
     typer.echo("Google disconnected." if removed else "Google was not connected.")
 
 
+@connectors_app.command("sync")
+def connectors_sync(name: str = typer.Argument("google-calendar")) -> None:
+    """Sync a connector now, e.g. `aboard connectors sync google-calendar`."""
+    if name not in ("google-calendar", "google"):
+        typer.echo(f"Unknown connector: {name} (available: google-calendar)")
+        raise typer.Exit(code=1)
+    from aboard.connectors.google import calendar as google_calendar
+    from aboard.connectors.google import oauth
+
+    try:
+        results = google_calendar.sync_all()
+    except oauth.OAuthError as exc:
+        typer.echo(f"Calendar sync failed: {exc}")
+        if exc.hint:
+            typer.echo(exc.hint)
+        raise typer.Exit(code=1) from exc
+    for calendar_id, count in results.items():
+        typer.echo(f"{calendar_id}: {count} events synced")
+
+
+@app.command()
+def today() -> None:
+    """Show today's synced calendar events."""
+    from aboard.connectors.google.calendar import EventStore
+
+    events = EventStore().events_today()
+    if not events:
+        typer.echo("No events today (run `aboard connectors sync google-calendar`).")
+        return
+    for event in events:
+        typer.echo(f"{event['start_utc']}  {event['summary'] or '(no title)'}")
+
+
 @connectors_app.command("status")
 def connectors_status() -> None:
     """Show connector connection status."""

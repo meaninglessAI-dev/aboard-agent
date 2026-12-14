@@ -14,6 +14,30 @@ def health() -> dict:
     return {"status": "ok", "version": __version__}
 
 
+@app.get("/api/calendar/today")
+def calendar_today() -> dict:
+    """Today's synced calendar events for the dashboard widgets."""
+    from aboard.connectors.google.calendar import EventStore
+
+    return {"events": EventStore().events_today()}
+
+
+@app.get("/api/calendar/events")
+def calendar_events(days: int = 7) -> dict:
+    """Synced events for the next N days (default 7, max 30)."""
+    from datetime import datetime, timedelta, timezone
+
+    from aboard.connectors.google.calendar import EventStore
+
+    days = max(1, min(days, 30))
+    now = datetime.now(timezone.utc)
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    events = EventStore().events_between(
+        start.isoformat(), (start + timedelta(days=days)).isoformat()
+    )
+    return {"events": events, "days": days}
+
+
 @app.get("/api/overview")
 def overview() -> dict:
     """Dashboard overview payload (skeleton data until connectors land)."""

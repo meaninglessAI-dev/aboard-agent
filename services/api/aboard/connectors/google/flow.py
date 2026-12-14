@@ -69,5 +69,8 @@ def connect(port: int = 8765, open_browser: bool = True) -> dict:
     tokens = oauth.exchange_code(
         client_id, client_secret, code, redirect_uri, request.code_verifier
     )
+    import time
+
+    tokens["obtained_at"] = int(time.time())
     TokenStore().save(tokens)
     return tokens

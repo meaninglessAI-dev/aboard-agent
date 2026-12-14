@@ -38,6 +38,14 @@ def calendar_events(days: int = 7) -> dict:
     return {"events": events, "days": days}
 
 
+@app.get("/api/gmail/highlights")
+def gmail_highlights(limit: int = 20) -> dict:
+    """Inbox highlights for the dashboard widget."""
+    from aboard.connectors.google.gmail import MessageStore
+
+    return {"messages": MessageStore().highlights(limit=max(1, min(limit, 50)))}
+
+
 @app.get("/api/overview")
 def overview() -> dict:
     """Dashboard overview payload (skeleton data until connectors land)."""

@@ -73,21 +73,29 @@ def connectors_disconnect(name: str) -> None:
 @connectors_app.command("sync")
 def connectors_sync(name: str = typer.Argument("google-calendar")) -> None:
     """Sync a connector now, e.g. `aboard connectors sync google-calendar`."""
-    if name not in ("google-calendar", "google"):
-        typer.echo(f"Unknown connector: {name} (available: google-calendar)")
-        raise typer.Exit(code=1)
-    from aboard.connectors.google import calendar as google_calendar
     from aboard.connectors.google import oauth
 
     try:
-        results = google_calendar.sync_all()
+        if name in ("google-calendar", "google"):
+            from aboard.connectors.google import calendar as google_calendar
+
+            for calendar_id, count in google_calendar.sync_all().items():
+                typer.echo(f"{calendar_id}: {count} events synced")
+        elif name in ("gmail", "google-gmail"):
+            from aboard.connectors.google import gmail
+
+            count = gmail.sync_gmail()
+            typer.echo(f"gmail: {count} messages synced (metadata only)")
+        else:
+            typer.echo(
+                f"Unknown connector: {name} (available: google-calendar, gmail)"
+            )
+            raise typer.Exit(code=1)
     except oauth.OAuthError as exc:
-        typer.echo(f"Calendar sync failed: {exc}")
+        typer.echo(f"Sync failed: {exc}")
         if exc.hint:
             typer.echo(exc.hint)
         raise typer.Exit(code=1) from exc
-    for calendar_id, count in results.items():
-        typer.echo(f"{calendar_id}: {count} events synced")
 
 
 @app.command()
@@ -101,6 +109,23 @@ def today() -> None:
         return
     for event in events:
         typer.echo(f"{event['start_utc']}  {event['summary'] or '(no title)'}")
+
+
+@app.command()
+def inbox(limit: int = 10) -> None:
+    """Show inbox highlights from synced Gmail metadata."""
+    from aboard.connectors.google.gmail import MessageStore
+
+    messages = MessageStore().highlights(limit=limit)
+    if not messages:
+        typer.echo("No inbox highlights (run `aboard connectors sync gmail`).")
+        return
+    for message in messages:
+        marker = "*" if message["unread"] else " "
+        typer.echo(
+            f"{marker} {message['sender'] or '?'} — "
+            f"{message['subject'] or '(no subject)'}"
+        )
 
 
 @connectors_app.command("status")

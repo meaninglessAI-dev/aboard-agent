@@ -9,6 +9,8 @@ from aboard.scheduler import DEFAULT_JOBS
 app = typer.Typer(help="Aboard Agent — get your life aboard.")
 jobs_app = typer.Typer(help="Manage scheduled jobs.")
 app.add_typer(jobs_app, name="jobs")
+connectors_app = typer.Typer(help="Manage connectors (Google Calendar + Gmail, ...).")
+app.add_typer(connectors_app, name="connectors")
 
 
 @app.command()
@@ -38,13 +40,56 @@ def jobs_list() -> None:
         typer.echo(f"{job.name:20s} {job.schedule:15s} {state:8s} {job.task}")
 
 
+@connectors_app.command("connect")
+def connectors_connect(name: str, port: int = 8765) -> None:
+    """Connect a connector, e.g. `aboard connectors connect google`."""
+    if name != "google":
+        typer.echo(f"Unknown connector: {name} (available: google)")
+        raise typer.Exit(code=1)
+    from aboard.connectors.google import flow, oauth
+
+    try:
+        flow.connect(port=port)
+    except oauth.OAuthError as exc:
+        typer.echo(f"Google connect failed: {exc}")
+        if exc.hint:
+            typer.echo(exc.hint)
+        raise typer.Exit(code=1) from exc
+    typer.echo("Google connected (Calendar + Gmail, read-only). Tokens stored encrypted.")
+
+
+@connectors_app.command("disconnect")
+def connectors_disconnect(name: str) -> None:
+    """Disconnect a connector and delete its stored tokens."""
+    if name != "google":
+        typer.echo(f"Unknown connector: {name} (available: google)")
+        raise typer.Exit(code=1)
+    from aboard.connectors.google.store import TokenStore
+
+    removed = TokenStore().clear()
+    typer.echo("Google disconnected." if removed else "Google was not connected.")
+
+
+@connectors_app.command("status")
+def connectors_status() -> None:
+    """Show connector connection status."""
+    from aboard.connectors.google.store import TokenStore
+
+    state = "connected" if TokenStore().connected else "not connected"
+    typer.echo(f"google: {state} (Calendar + Gmail, read-only)")
+
+
 @app.command()
 def doctor() -> None:
     """Check config, providers, connectors, and channels."""
+    from aboard.connectors.google.store import TokenStore
+
     typer.echo(f"Aboard Agent {__version__}")
     typer.echo("Providers: " + ", ".join(KNOWN_PROVIDERS))
     typer.echo("Channels:  " + ", ".join(CHANNELS))
     typer.echo(f"Jobs:      {len(DEFAULT_JOBS)} default jobs")
+    google = "connected" if TokenStore().connected else "not connected"
+    typer.echo(f"Google:    {google} (run `aboard connectors connect google`)")
 
 
 if __name__ == "__main__":

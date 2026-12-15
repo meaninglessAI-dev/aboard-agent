@@ -265,6 +265,9 @@ def call_tool(name: str, arguments: dict | None = None,
         from aboard.core.approvals import ApprovalStore
 
         approval = ApprovalStore().create(name, arguments)
+        from aboard.channels.notify import notify_approval
+
+        notify_approval(approval)  # best-effort push to paired owner
         return {
             "status": "approval_pending",
             "approval_id": approval["id"],

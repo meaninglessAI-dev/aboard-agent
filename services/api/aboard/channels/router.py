@@ -1,14 +1,15 @@
 """Assemble the channel router with Aboard's commands (v0.3, #12).
 
 Commands reuse the same agent tools and stores as the dashboard and
-CLI — one core, many front doors. Approval buttons land in #13;
-`/approvals` lists what is pending for now.
+CLI — one core, many front doors. `/approvals` carries inline Approve/Reject buttons (#13).
 """
 from __future__ import annotations
 
 from datetime import datetime
 
-from aboard.channels.core import InboundMessage, OutboundMessage, Router
+from aboard.channels.core import (
+    Button, CallbackEvent, InboundMessage, OutboundMessage, Router,
+)
 
 HELP_TEXT = (
     "⚓ Aboard Agent\n"
@@ -101,20 +102,40 @@ def _briefing_text() -> str:
     return f"🌅 {briefing['title']}\n\n{briefing['body']}"
 
 
-def _approvals_text() -> str:
+def _approvals_message() -> OutboundMessage:
     from aboard.core.approvals import ApprovalStore
 
     pending = ApprovalStore().list()
     if not pending:
-        return "🔐 Approvals\nNothing waiting 🎉"
+        return OutboundMessage("🔐 Approvals\nNothing waiting 🎉")
     lines = [f"🔐 Approvals ({len(pending)} pending)"]
+    buttons = []
     for item in pending:
         lines.append(f"#{item['id']} {item['description']}")
-    lines.append(
-        "\nDecide in the dashboard or with "
-        "`aboard approvals approve <id>` / `reject <id>`. "
-        "Buttons here arrive next (#13).")
-    return "\n".join(lines)
+        buttons.append([
+            Button(f"✅ Approve #{item['id']}", f"approve:{item['id']}"),
+            Button(f"🚫 Reject #{item['id']}", f"reject:{item['id']}"),
+        ])
+    return OutboundMessage("\n".join(lines), buttons=buttons)
+
+
+def _decide(event: CallbackEvent, approve_it: bool) -> OutboundMessage:
+    from aboard.core import approvals
+
+    try:
+        approval_id = int(event.data.split(":", 1)[1])
+    except (IndexError, ValueError):
+        return OutboundMessage("That button is no longer valid.")
+    try:
+        item = (approvals.approve(approval_id) if approve_it
+                else approvals.reject(approval_id))
+    except approvals.ApprovalError as exc:
+        return OutboundMessage(f"⚠️ {exc}")
+    except Exception as exc:  # execution failed; recorded in the queue
+        return OutboundMessage(
+            f"❌ #{approval_id} approved but execution failed: {exc}")
+    verb = "✅ Approved and executed" if approve_it else "🚫 Rejected"
+    return OutboundMessage(f"{verb}: {item['description']}")
 
 
 def build_router() -> Router:
@@ -144,6 +165,14 @@ def build_router() -> Router:
     @router.command("approvals")
     def approvals_command(message: InboundMessage,
                           argument: str) -> OutboundMessage:
-        return OutboundMessage(_approvals_text())
+        return _approvals_message()
+
+    @router.callback("approve")
+    def approve_callback(event: CallbackEvent) -> OutboundMessage:
+        return _decide(event, approve_it=True)
+
+    @router.callback("reject")
+    def reject_callback(event: CallbackEvent) -> OutboundMessage:
+        return _decide(event, approve_it=False)
 
     return router

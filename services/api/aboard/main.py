@@ -72,10 +72,22 @@ def calendar_events(days: int = 7) -> dict:
 
 @app.get("/api/gmail/highlights")
 def gmail_highlights(limit: int = 20) -> dict:
-    """Inbox highlights for the dashboard widget."""
-    from aboard.connectors.google.gmail import MessageStore
+    """Inbox highlights plus a status for empty states.
 
-    return {"messages": MessageStore().highlights(limit=max(1, min(limit, 50)))}
+    status: demo | not_connected | never_synced | ok
+    """
+    from aboard.connectors.google import gmail
+
+    limit = max(1, min(limit, 50))
+    store = gmail.MessageStore()
+    status = gmail.gmail_status(store)
+    if status == "demo":
+        messages = gmail.demo_messages()[:limit]
+    elif status == "ok":
+        messages = store.highlights(limit=limit)
+    else:
+        messages = []
+    return {"messages": messages, "status": status}
 
 
 @app.get("/api/overview")

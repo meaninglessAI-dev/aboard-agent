@@ -8,14 +8,16 @@ full resync.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
 from aboard.connectors.google.calendar import valid_access_token
-from aboard.connectors.google.store import aboard_home
+from aboard.connectors.google.store import TokenStore, aboard_home
 
 API_BASE = "https://gmail.googleapis.com/gmail/v1/users/me"
 METADATA_HEADERS = ["Subject", "From", "Date"]
@@ -83,6 +85,9 @@ class MessageStore:
             "SELECT value FROM sync_state WHERE key = 'gmail_history_id'"
         ).fetchone()
         return row["value"] if row else None
+
+    def has_synced(self) -> bool:
+        return self.get_history_id() is not None
 
     def set_history_id(self, history_id: str | None) -> None:
         if history_id:
@@ -225,3 +230,39 @@ def sync_gmail(
         store.clear()
         store.set_history_id(None)
         return _full_sync(access_token, store, max_messages)
+
+
+def demo_messages(now_ms: int | None = None) -> list[dict]:
+    """Sample inbox highlights for contributors without Google credentials."""
+    now_ms = now_ms or int(time.time() * 1000)
+    samples = [
+        ("Demo: invoice due Friday", "Billing <billing@example.com>",
+         "Your invoice is ready — payment due this Friday.", 1, 1, 35),
+        ("Demo: flight confirmation", "Airline <no-reply@example.com>",
+         "You are checked in. Boarding pass attached.", 1, 1, 180),
+        ("Demo: weekly newsletter", "Digest <digest@example.com>",
+         "This week in open source: agents, dashboards, and more.", 0, 0, 60 * 5),
+        ("Demo: meeting notes", "Team <team@example.com>",
+         "Notes and action items from today's sync.", 0, 0, 60 * 26),
+    ]
+    return [{
+        "message_id": f"demo-{index}", "thread_id": f"demo-thread-{index}",
+        "subject": subject, "sender": sender, "date_header": None,
+        "internal_date_ms": now_ms - minutes * 60_000,
+        "snippet": snippet,
+        "label_ids": '["INBOX"' + (', "UNREAD"' if unread else "")
+                     + (', "IMPORTANT"' if important else "") + "]",
+        "unread": unread, "important": important,
+    } for index, (subject, sender, snippet, unread, important, minutes)
+        in enumerate(samples)]
+
+
+def gmail_status(store: MessageStore | None = None) -> str:
+    """One of: demo, not_connected, never_synced, ok."""
+    if os.environ.get("ABOARD_DEMO_DATA") == "1":
+        return "demo"
+    tokens = TokenStore().load()
+    if not tokens or not tokens.get("refresh_token"):
+        return "not_connected"
+    store = store or MessageStore()
+    return "ok" if store.has_synced() else "never_synced"

@@ -69,3 +69,18 @@ class GmailSyncTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GmailStatusTests(unittest.TestCase):
+    def test_demo_messages_shape(self) -> None:
+        messages = gmail.demo_messages(now_ms=1_800_000_000_000)
+        self.assertEqual(len(messages), 4)
+        self.assertEqual(messages[0]["unread"], 1)
+        self.assertTrue(messages[0]["subject"].startswith("Demo:"))
+
+    def test_status_demo_env(self) -> None:
+        import os
+        from unittest.mock import patch as mock_patch
+
+        with mock_patch.dict(os.environ, {"ABOARD_DEMO_DATA": "1"}):
+            self.assertEqual(gmail.gmail_status(), "demo")

@@ -1,5 +1,7 @@
 import type { CalendarEvent, CalendarStatus } from "../../lib/calendar";
 import { formatTime } from "../../lib/calendar";
+import type { InboxMessage, InboxStatus } from "../../lib/gmail";
+import { relativeTime, senderName } from "../../lib/gmail";
 
 const EMPTY_STATES: Record<string, { title: string; body: string }> = {
   not_connected: {
@@ -160,6 +162,66 @@ export function TimetableWidget({
           );
         })}
       </div>
+    </article>
+  );
+}
+
+const INBOX_EMPTY_STATES: Record<string, { title: string; body: string }> = {
+  not_connected: {
+    title: "Google not connected",
+    body: "Run `aboard connectors connect google` to link your inbox.",
+  },
+  never_synced: {
+    title: "Connected, never synced",
+    body: "Run `aboard connectors sync gmail` for the first sync.",
+  },
+  api_unreachable: EMPTY_STATES.api_unreachable,
+  empty: {
+    title: "Inbox clear 🎉",
+    body: "No highlights right now.",
+  },
+};
+
+export function InboxWidget({
+  messages, status,
+}: { messages: InboxMessage[]; status: InboxStatus }) {
+  const unread = messages.filter((m) => m.unread).length;
+  return (
+    <article className="card">
+      <h2>
+        Inbox highlights
+        {unread > 0 && <span className="badge">{unread} unread</span>}
+      </h2>
+      {messages.length === 0 ? (
+        <div className="empty">
+          <p className="empty-title">
+            {(INBOX_EMPTY_STATES[status] ?? INBOX_EMPTY_STATES.empty).title}
+          </p>
+          <p>{(INBOX_EMPTY_STATES[status] ?? INBOX_EMPTY_STATES.empty).body}</p>
+        </div>
+      ) : (
+        <ul className="inbox-list">
+          {messages.map((message) => (
+            <li key={message.message_id} className={message.unread ? "unread" : ""}>
+              <div className="inbox-head">
+                <span className="inbox-sender">
+                  {message.unread ? "● " : ""}{senderName(message.sender)}
+                </span>
+                <span className="inbox-time">
+                  {relativeTime(message.internal_date_ms)}
+                </span>
+              </div>
+              <div className="inbox-subject">
+                {message.subject ?? "(no subject)"}
+                {message.important ? <span className="badge">important</span> : null}
+              </div>
+              {message.snippet && (
+                <p className="inbox-snippet">{message.snippet}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </article>
   );
 }

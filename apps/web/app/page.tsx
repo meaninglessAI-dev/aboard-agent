@@ -1,5 +1,8 @@
 import { fetchToday } from "../lib/calendar";
-import { CalendarWidget, TimetableWidget } from "./components/widgets";
+import { fetchHighlights } from "../lib/gmail";
+import {
+  CalendarWidget, InboxWidget, TimetableWidget,
+} from "./components/widgets";
 
 const placeholders = [
   { title: "Tasks", body: "What needs doing, and what the agent is handling." },
@@ -9,7 +12,7 @@ const placeholders = [
 ];
 
 export default async function Home() {
-  const today = await fetchToday();
+  const [today, inbox] = await Promise.all([fetchToday(), fetchHighlights()]);
   return (
     <main>
       <h1>Aboard Agent</h1>
@@ -20,6 +23,7 @@ export default async function Home() {
       <section className="grid">
         <CalendarWidget events={today.events} status={today.status} timezone={today.timezone} />
         <TimetableWidget events={today.events} status={today.status} timezone={today.timezone} />
+        <InboxWidget messages={inbox.messages} status={inbox.status} />
         {placeholders.map((widget) => (
           <article key={widget.title} className="card">
             <h2>{widget.title}</h2>

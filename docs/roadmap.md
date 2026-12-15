@@ -1,6 +1,6 @@
 # Roadmap
 
-## v0.1 — Foundation (current)
+## v0.1 — Foundation ✅
 
 - Public repo, vision and architecture docs
 - Python daemon skeleton: agent core interfaces, provider adapter
@@ -9,11 +9,25 @@
 - TypeScript dashboard shell with widget layout
 - `AGENT.md` / `SKILL.md` loading design
 
-## v0.2 — First connectors
+## v0.2 — First connectors (in progress)
 
-- Google Calendar + Gmail connectors
-- Calendar/timetable widgets with real data
-- Daily briefing scheduled job
+Done:
+
+- Google OAuth with bring-your-own credentials, encrypted token storage
+  ([setup guide](google-setup.md))
+- Calendar read sync (incremental, timezone-correct) and Gmail metadata
+  sync (history-incremental, bodies on demand only)
+- Dashboard widgets with real data: calendar, timetable, inbox
+  highlights, latest updates (briefing), plus demo mode
+- Provider-agnostic agent tools: `calendar.list_today`,
+  `calendar.search`, `gmail.search`, `gmail.read_thread`
+- Scheduler runner (cron, local time, catch-up) and the daily briefing
+  job; `aboard run` serves API + scheduler together
+
+Remaining:
+
+- Verification against a real Google account, then close #1–#7
+- Approval-gated writes (phase B): create event, draft, send (#9)
 - Local chat + long-term memory
 
 ## v0.3 — Channels and social

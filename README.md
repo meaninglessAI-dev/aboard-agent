@@ -6,7 +6,7 @@ Aboard Agent is an open-source, always-on personal agent with a real dashboard �
 
 Bring your own AI API key and use the model you prefer: ChatGPT, Claude, Gemini, DeepSeek, Qwen, a local model, or any OpenAI-compatible provider. Your agent is not locked to one AI company, and your data stays under your control.
 
-> Status: early development (v0.1 skeleton). The architecture and interfaces in this repo are the foundation; connectors and channels are landing milestone by milestone. See [docs/roadmap.md](docs/roadmap.md).
+> Status: early development (v0.2 in progress). Google Calendar + Gmail connectors, live dashboard widgets, agent tools, and the daily briefing job work today — including a zero-setup demo mode. Channels (Telegram/Discord/WhatsApp) land in v0.3. See [docs/roadmap.md](docs/roadmap.md).
 
 ## Why Aboard?
 
@@ -32,25 +32,42 @@ The Python daemon is the always-on heart: agent loop, memory, provider adapters,
 
 See [docs/architecture.md](docs/architecture.md) for the full design.
 
-## Quick start (skeleton)
+## Quick start
 
 ```bash
 # Backend + CLI (Python 3.11+)
 cd services/api
 pip install -e .
-aboard --help
 aboard doctor
+
+# Demo mode — no Google account needed
+ABOARD_DEMO_DATA=1 aboard briefing
+ABOARD_DEMO_DATA=1 aboard run        # API + scheduler on :8000
 
 # Frontend (Node 20+)
 cd apps/web
 npm install
-npm run dev
+npm run dev                          # dashboard on :3000
+```
+
+To connect your real calendar and inbox, follow the
+[Google setup guide](docs/google-setup.md) — bring your own Google
+Cloud project, publish it to production **before** connecting (Testing
+mode refresh tokens expire in 7 days), then:
+
+```bash
+export GOOGLE_CLIENT_ID="..." GOOGLE_CLIENT_SECRET="..."
+export ABOARD_TIMEZONE="Asia/Shanghai"   # your timezone
+aboard connectors connect google
+aboard connectors sync google-calendar
+aboard connectors sync gmail
+aboard run
 ```
 
 ## Roadmap
 
 - **v0.1** — repo, vision/architecture docs, local chat + memory + `AGENT.md`/`SKILL.md` loading, dashboard shell, provider adapter interfaces, scheduler + CLI skeleton.
-- **v0.2** — Google Calendar + Gmail connectors; calendar/timetable widgets with real data; daily briefing job.
+- **v0.2** (in progress) — Google Calendar + Gmail connectors ✅, calendar/timetable/inbox/briefing widgets ✅, agent tools ✅, daily briefing job ✅; approval-gated writes and real-account verification remaining.
 - **v0.3** — Telegram + Discord channels, social connectors + stats widgets, proactive reminders/briefings, approval flow. WhatsApp channel after that.
 - **Later** — more connectors, mobile, and BizBoard: a separate business-agent project (WhatsApp Business, business trend reports) built on the proven core.
 

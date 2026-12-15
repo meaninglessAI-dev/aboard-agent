@@ -15,6 +15,8 @@ tools_app = typer.Typer(help="Inspect and call agent tools.")
 app.add_typer(tools_app, name="tools")
 approvals_app = typer.Typer(help="Review approval-gated actions.")
 app.add_typer(approvals_app, name="approvals")
+channels_app = typer.Typer(help="Manage chat channels (Telegram, ...).")
+app.add_typer(channels_app, name="channels")
 
 
 @app.command()
@@ -295,3 +297,43 @@ def approvals_reject(approval_id: int) -> None:
         typer.echo(str(exc))
         raise typer.Exit(code=1) from exc
     typer.echo(f"#{item['id']} rejected: {item['description']}")
+
+
+@channels_app.command("list")
+def channels_list() -> None:
+    """List channels and whether an owner is paired."""
+    from aboard.channels.core import IdentityStore
+
+    store = IdentityStore()
+    for channel in CHANNELS:
+        owner = store.owner(channel)
+        if owner:
+            who = owner.get("sender_name") or owner["sender_id"]
+            typer.echo(f"{channel:10s} paired (owner: {who})")
+        else:
+            typer.echo(f"{channel:10s} not paired")
+
+
+@channels_app.command("pair-code")
+def channels_pair_code(channel: str) -> None:
+    """Generate a one-time pairing code (valid 15 minutes)."""
+    from aboard.channels.core import PAIRING_CODE_TTL_MINUTES, IdentityStore
+
+    if channel not in CHANNELS or channel == "web":
+        typer.echo(f"Unknown channel: {channel} "
+                   f"(pairing applies to: telegram, discord, whatsapp)")
+        raise typer.Exit(code=1)
+    code = IdentityStore().create_pairing_code(channel)
+    typer.echo(f"Pairing code for {channel} "
+               f"(valid {PAIRING_CODE_TTL_MINUTES} minutes, single use):")
+    typer.echo(f"  /start {code}")
+    typer.echo("Send that to your bot in a private chat to become the owner.")
+
+
+@channels_app.command("reset")
+def channels_reset(channel: str) -> None:
+    """Unpair the owner and invalidate any pairing code for a channel."""
+    from aboard.channels.core import IdentityStore
+
+    IdentityStore().reset(channel)
+    typer.echo(f"{channel}: pairing reset. Generate a new code to re-pair.")

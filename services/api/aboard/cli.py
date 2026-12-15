@@ -38,6 +38,15 @@ def run(host: str = "127.0.0.1", port: int = 8000) -> None:
     typer.echo(f"Starting Aboard daemon on http://{host}:{port} "
                "(scheduler running, Ctrl+C to stop)")
     threading.Thread(target=scheduler_loop, daemon=True).start()
+    from aboard.channels.telegram import bot_token, polling_loop
+    from aboard.channels.router import build_router
+
+    if bot_token():
+        typer.echo("Telegram: long polling started")
+        threading.Thread(
+            target=polling_loop, args=(build_router(),), daemon=True).start()
+    else:
+        typer.echo("Telegram: TELEGRAM_BOT_TOKEN not set, channel off")
     uvicorn.run("aboard.main:app", host=host, port=port)
 
 
@@ -184,6 +193,21 @@ def doctor() -> None:
     typer.echo(f"Jobs:      {len(DEFAULT_JOBS)} default jobs")
     google = "connected" if TokenStore().connected else "not connected"
     typer.echo(f"Google:    {google} (run `aboard connectors connect google`)")
+    from aboard.channels.core import IdentityStore
+    from aboard.channels.telegram import TelegramClient, TelegramError, bot_token
+
+    token = bot_token()
+    if not token:
+        typer.echo("Telegram:  TELEGRAM_BOT_TOKEN not set "
+                   "(create a bot with @BotFather)")
+    else:
+        try:
+            me = TelegramClient(token).get_me()
+            paired = "owner paired" if IdentityStore().owner("telegram") \
+                else "no owner paired yet (`aboard channels pair-code telegram`)"
+            typer.echo(f"Telegram:  bot @{me.get('username')} reachable, {paired}")
+        except TelegramError as exc:
+            typer.echo(f"Telegram:  {exc}")
 
 
 if __name__ == "__main__":

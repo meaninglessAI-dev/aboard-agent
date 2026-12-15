@@ -114,6 +114,23 @@ def call_tool_endpoint(name: str, arguments: dict | None = None) -> dict:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@app.get("/api/briefing/latest")
+def briefing_latest() -> dict:
+    """Latest generated briefing for the dashboard widget."""
+    from aboard.core.briefing import BriefingStore
+
+    briefing = BriefingStore().latest()
+    return {"briefing": briefing, "status": "ok" if briefing else "none"}
+
+
+@app.post("/api/briefing/generate")
+def briefing_generate() -> dict:
+    """Generate today's briefing now."""
+    from aboard.core.briefing import generate_and_store
+
+    return {"briefing": generate_and_store(), "status": "ok"}
+
+
 @app.get("/api/overview")
 def overview() -> dict:
     """Dashboard overview payload (skeleton data until connectors land)."""

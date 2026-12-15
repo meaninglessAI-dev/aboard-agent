@@ -2,6 +2,7 @@ import type { CalendarEvent, CalendarStatus } from "../../lib/calendar";
 import { formatTime } from "../../lib/calendar";
 import type { InboxMessage, InboxStatus } from "../../lib/gmail";
 import { relativeTime, senderName } from "../../lib/gmail";
+import type { BriefingPayload } from "../../lib/briefing";
 
 const EMPTY_STATES: Record<string, { title: string; body: string }> = {
   not_connected: {
@@ -221,6 +222,35 @@ export function InboxWidget({
             </li>
           ))}
         </ul>
+      )}
+    </article>
+  );
+}
+
+
+export function BriefingWidget({ payload }: { payload: BriefingPayload }) {
+  const { briefing, status } = payload;
+  return (
+    <article className="card">
+      <h2>Latest updates</h2>
+      {briefing ? (
+        <>
+          <p className="briefing-title">{briefing.title}</p>
+          <pre className="briefing-body">{briefing.body}</pre>
+        </>
+      ) : (
+        <div className="empty">
+          <p className="empty-title">
+            {status === "api_unreachable"
+              ? "Daemon unreachable"
+              : "No briefing yet"}
+          </p>
+          <p>
+            {status === "api_unreachable"
+              ? "Start the Aboard API, or set NEXT_PUBLIC_ABOARD_DEMO=1 to preview."
+              : "The daily briefing runs at 08:00 local, or run `aboard briefing` now."}
+          </p>
+        </div>
       )}
     </article>
   );

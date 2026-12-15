@@ -23,9 +23,18 @@ def init() -> None:
 
 
 @app.command()
-def run() -> None:
-    """Start the always-on daemon (core + scheduler + channels + API)."""
-    typer.echo("Starting Aboard daemon… (skeleton — see docs/architecture.md)")
+def run(host: str = "127.0.0.1", port: int = 8000) -> None:
+    """Start the always-on daemon: API + scheduler loop."""
+    import threading
+
+    import uvicorn
+
+    from aboard.scheduler.runner import scheduler_loop
+
+    typer.echo(f"Starting Aboard daemon on http://{host}:{port} "
+               "(scheduler running, Ctrl+C to stop)")
+    threading.Thread(target=scheduler_loop, daemon=True).start()
+    uvicorn.run("aboard.main:app", host=host, port=port)
 
 
 @app.command()
@@ -204,3 +213,39 @@ def tools_call(name: str, arguments_json: str = typer.Argument("{}")) -> None:
         typer.echo(str(exc))
         raise typer.Exit(code=1) from exc
     typer.echo(json.dumps(result, indent=2, ensure_ascii=False, default=str))
+
+
+@app.command()
+def briefing() -> None:
+    """Generate today's briefing now and print it."""
+    from aboard.core.briefing import generate_and_store
+
+    result = generate_and_store()
+    typer.echo(result["title"])
+    typer.echo(result["body"])
+
+
+@jobs_app.command("run")
+def jobs_run(name: str) -> None:
+    """Run one scheduled job immediately."""
+    from aboard.scheduler import DEFAULT_JOBS
+    from aboard.scheduler.runner import run_job
+
+    job = next((j for j in DEFAULT_JOBS if j.name == name), None)
+    if job is None:
+        typer.echo(f"Unknown job: {name} "
+                   f"(available: {', '.join(j.name for j in DEFAULT_JOBS)})")
+        raise typer.Exit(code=1)
+    typer.echo(f"{name}: {run_job(job)}")
+
+
+@jobs_app.command("run-due")
+def jobs_run_due() -> None:
+    """Run every job that is due right now (what the daemon loop does)."""
+    from aboard.scheduler.runner import run_due
+
+    results = run_due()
+    if not results:
+        typer.echo("No jobs due.")
+    for name, result in results.items():
+        typer.echo(f"{name}: {result}")

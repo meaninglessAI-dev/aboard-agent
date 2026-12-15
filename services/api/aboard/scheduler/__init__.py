@@ -16,6 +16,8 @@ class Job:
 
 DEFAULT_JOBS: list[Job] = [
     Job("daily-briefing", "0 8 * * *", "Prepare the morning briefing"),
+    Job("calendar-sync", "*/15 * * * *", "Sync Google Calendar (read-only)"),
+    Job("gmail-sync", "*/10 * * * *", "Sync Gmail metadata (read-only)"),
     Job("dashboard-refresh", "*/30 * * * *", "Refresh dashboard widgets and social stats"),
     Job("weekly-review", "0 18 * * 0", "Prepare the weekly review"),
 ]

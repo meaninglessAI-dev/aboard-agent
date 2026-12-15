@@ -42,6 +42,13 @@ def run(host: str = "127.0.0.1", port: int = 8000) -> None:
     from aboard.channels.router import build_router
 
     if bot_token():
+        from aboard.channels.router import COMMAND_MENU
+        from aboard.channels.telegram import TelegramClient, TelegramError
+
+        try:
+            TelegramClient(bot_token()).set_my_commands(COMMAND_MENU)
+        except TelegramError:
+            pass  # menu registration is best-effort
         typer.echo("Telegram: long polling started")
         threading.Thread(
             target=polling_loop, args=(build_router(),), daemon=True).start()

@@ -90,10 +90,13 @@ class JobState:
 
 
 def _run_daily_briefing() -> str:
+    from aboard.channels.notify import deliver_briefing
     from aboard.core.briefing import generate_and_store
 
     briefing = generate_and_store()
-    return f"briefing #{briefing['id']} for {briefing['date']}"
+    delivered = deliver_briefing(briefing)  # best-effort, never raises
+    suffix = ", delivered to Telegram" if delivered else ""
+    return f"briefing #{briefing['id']} for {briefing['date']}{suffix}"
 
 
 def _run_calendar_sync() -> str:

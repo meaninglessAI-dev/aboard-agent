@@ -56,3 +56,23 @@ def notify_owner(text: str, client=None) -> bool:
         return True
     except Exception:
         return False
+
+
+def briefing_push_enabled() -> bool:
+    """Opt-out: ABOARD_TELEGRAM_BRIEFING=0 disables the 08:00 push.
+
+    Telegram bot chats are not end-to-end encrypted, so briefing
+    content transits Telegram's servers. The dashboard and /briefing
+    command are unaffected.
+    """
+    import os
+
+    return os.environ.get("ABOARD_TELEGRAM_BRIEFING", "1") != "0"
+
+
+def deliver_briefing(briefing: dict, client=None) -> bool:
+    """Push a generated briefing to the paired owner, if enabled."""
+    if not briefing_push_enabled():
+        return False
+    text = f"🌅 {briefing['title']}\n\n{briefing['body']}"
+    return notify_owner(text, client=client)

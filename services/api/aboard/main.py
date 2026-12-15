@@ -100,7 +100,7 @@ def tools() -> dict:
 
 @app.post("/api/tools/{name}")
 def call_tool_endpoint(name: str, arguments: dict | None = None) -> dict:
-    """Call a read tool. Approval-gated tools return 403 until approved."""
+    """Call a tool. Approval-gated tools queue a pending approval."""
     from fastapi import HTTPException
 
     from aboard.core import ApprovalRequired
@@ -129,6 +129,41 @@ def briefing_generate() -> dict:
     from aboard.core.briefing import generate_and_store
 
     return {"briefing": generate_and_store(), "status": "ok"}
+
+
+@app.get("/api/approvals")
+def approvals_list(status: str = "pending") -> dict:
+    """Pending approvals for the dashboard widget."""
+    from aboard.core.approvals import ApprovalStore
+
+    return {"approvals": ApprovalStore().list(
+        status=None if status == "all" else status)}
+
+
+@app.post("/api/approvals/{approval_id}/approve")
+def approvals_approve(approval_id: int) -> dict:
+    from fastapi import HTTPException
+
+    from aboard.core import approvals
+
+    try:
+        return {"approval": approvals.approve(approval_id)}
+    except approvals.ApprovalError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/api/approvals/{approval_id}/reject")
+def approvals_reject(approval_id: int) -> dict:
+    from fastapi import HTTPException
+
+    from aboard.core import approvals
+
+    try:
+        return {"approval": approvals.reject(approval_id)}
+    except approvals.ApprovalError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @app.get("/api/overview")

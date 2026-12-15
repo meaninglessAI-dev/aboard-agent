@@ -101,6 +101,27 @@ def _gmail_read_thread(thread_id: str) -> dict:
     return gmail.read_thread(thread_id)
 
 
+def _calendar_create_event(summary: str, start: str, end: str,
+                           description: str | None = None,
+                           location: str | None = None) -> dict:
+    from aboard.connectors.google import calendar as google_calendar
+
+    return google_calendar.create_event(
+        summary, start, end, description=description, location=location)
+
+
+def _gmail_create_draft(to: str, subject: str, body: str) -> dict:
+    from aboard.connectors.google import gmail
+
+    return gmail.create_draft(to, subject, body)
+
+
+def _gmail_send(to: str, subject: str, body: str) -> dict:
+    from aboard.connectors.google import gmail
+
+    return gmail.send_message(to, subject, body)
+
+
 TOOLS: dict[str, Tool] = {
     tool.name: tool
     for tool in [
@@ -157,6 +178,60 @@ TOOLS: dict[str, Tool] = {
             },
             handler=_gmail_read_thread,
         ),
+        Tool(
+            name="calendar.create_event",
+            description="Create a calendar event. Requires owner approval; "
+                        "calling it queues an approval instead of running. "
+                        "Needs write scopes (connect --write).",
+            parameters={
+                "type": "object",
+                "properties": {
+                    "summary": {"type": "string"},
+                    "start": {"type": "string",
+                              "description": "ISO 8601 start, owner-local if no offset."},
+                    "end": {"type": "string", "description": "ISO 8601 end."},
+                    "description": {"type": "string"},
+                    "location": {"type": "string"},
+                },
+                "required": ["summary", "start", "end"],
+            },
+            handler=_calendar_create_event,
+            requires_approval=True,
+        ),
+        Tool(
+            name="gmail.create_draft",
+            description="Create a Gmail draft. Requires owner approval; "
+                        "calling it queues an approval instead of running. "
+                        "Needs write scopes (connect --write).",
+            parameters={
+                "type": "object",
+                "properties": {
+                    "to": {"type": "string"},
+                    "subject": {"type": "string"},
+                    "body": {"type": "string"},
+                },
+                "required": ["to", "subject", "body"],
+            },
+            handler=_gmail_create_draft,
+            requires_approval=True,
+        ),
+        Tool(
+            name="gmail.send",
+            description="Send an email. Always requires owner approval; "
+                        "calling it queues an approval instead of running. "
+                        "Needs write scopes (connect --write).",
+            parameters={
+                "type": "object",
+                "properties": {
+                    "to": {"type": "string"},
+                    "subject": {"type": "string"},
+                    "body": {"type": "string"},
+                },
+                "required": ["to", "subject", "body"],
+            },
+            handler=_gmail_send,
+            requires_approval=True,
+        ),
     ]
 }
 
@@ -168,13 +243,15 @@ def tool_schemas() -> list[dict]:
 
 def call_tool(name: str, arguments: dict | None = None,
               pre_approved: bool = False) -> Any:
-    """Run a tool by name. Approval-gated tools refuse without approval."""
+    """Run a tool by name.
+
+    Approval-gated tools queue a pending approval and return its id
+    instead of running, unless pre_approved (owner already decided).
+    """
     tool = TOOLS.get(name)
     if tool is None:
         raise ToolError(
             f"Unknown tool: {name} (available: {', '.join(sorted(TOOLS))})")
-    if tool.requires_approval and not pre_approved:
-        raise ApprovalRequired(f"Approval required before: {name}")
     arguments = arguments or {}
     required = tool.parameters.get("required", [])
     missing = [key for key in required if key not in arguments]
@@ -184,4 +261,16 @@ def call_tool(name: str, arguments: dict | None = None,
     unknown = set(arguments) - allowed
     if unknown:
         raise ToolError(f"{name} got unknown argument(s): {sorted(unknown)}")
+    if tool.requires_approval and not pre_approved:
+        from aboard.core.approvals import ApprovalStore
+
+        approval = ApprovalStore().create(name, arguments)
+        return {
+            "status": "approval_pending",
+            "approval_id": approval["id"],
+            "description": approval["description"],
+            "hint": "Owner approval required. Approve with "
+                    f"`aboard approvals approve {approval['id']}` "
+                    "or in the dashboard.",
+        }
     return tool.handler(**arguments)

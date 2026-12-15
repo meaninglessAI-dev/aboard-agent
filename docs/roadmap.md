@@ -23,11 +23,12 @@ Done:
   `calendar.search`, `gmail.search`, `gmail.read_thread`
 - Scheduler runner (cron, local time, catch-up) and the daily briefing
   job; `aboard run` serves API + scheduler together
+- Approval-gated writes (phase B): create event, draft, send — queued
+  approvals, dashboard + CLI review, opt-in write scopes
 
 Remaining:
 
 - Verification against a real Google account, then close #1–#7
-- Approval-gated writes (phase B): create event, draft, send (#9)
 - Local chat + long-term memory
 
 ## v0.3 — Channels and social

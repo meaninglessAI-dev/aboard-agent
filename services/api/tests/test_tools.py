@@ -12,12 +12,15 @@ class ToolRegistryTests(unittest.TestCase):
         schemas = tool_registry.tool_schemas()
         names = {schema["name"] for schema in schemas}
         self.assertEqual(names, {
-            "calendar.list_today", "calendar.search",
-            "gmail.search", "gmail.read_thread",
+            "calendar.list_today", "calendar.search", "calendar.create_event",
+            "gmail.search", "gmail.read_thread", "gmail.create_draft",
+            "gmail.send",
         })
         for schema in schemas:
             self.assertEqual(schema["parameters"]["type"], "object")
-            self.assertFalse(schema["requires_approval"])
+        gated = {s["name"] for s in schemas if s["requires_approval"]}
+        self.assertEqual(gated, {"calendar.create_event",
+                                 "gmail.create_draft", "gmail.send"})
 
     def test_unknown_tool_and_bad_arguments(self) -> None:
         with self.assertRaises(tool_registry.ToolError):
@@ -28,13 +31,20 @@ class ToolRegistryTests(unittest.TestCase):
             tool_registry.call_tool("gmail.search",
                                     {"query": "x", "bogus": 1})
 
-    def test_approval_gate(self) -> None:
+    def test_approval_gate_queues_instead_of_running(self) -> None:
+        import tempfile
+
+        ran = []
         gated = tool_registry.Tool(
             name="test.write", description="write", parameters={"type": "object"},
-            handler=lambda: "done", requires_approval=True)
-        with patch.dict(tool_registry.TOOLS, {"test.write": gated}):
-            with self.assertRaises(ApprovalRequired):
-                tool_registry.call_tool("test.write")
+            handler=lambda: ran.append(True) or "done",
+            requires_approval=True)
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.dict(os.environ, {"ABOARD_HOME": tmp}), \
+                patch.dict(tool_registry.TOOLS, {"test.write": gated}):
+            result = tool_registry.call_tool("test.write")
+            self.assertEqual(result["status"], "approval_pending")
+            self.assertEqual(ran, [])  # handler did not run
             self.assertEqual(
                 tool_registry.call_tool("test.write", pre_approved=True), "done")
 

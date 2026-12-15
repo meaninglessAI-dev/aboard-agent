@@ -61,3 +61,12 @@ body {
   font-family: inherit; white-space: pre-wrap; margin: 0;
   font-size: 0.92rem; line-height: 1.45;
 }
+.approval-list { list-style: none; margin: 0; padding: 0; }
+.approval-list li { padding: 0.5rem; border-radius: 8px; background: rgba(217, 119, 6, 0.1); margin-bottom: 0.5rem; }
+.approval-description { margin: 0 0 0.5rem; }
+.approval-actions { display: flex; gap: 0.5rem; }
+.approval-actions button {
+  border: 1px solid #bbb; border-radius: 8px; padding: 0.3rem 0.9rem;
+  background: transparent; cursor: pointer; font: inherit;
+}
+.approval-error { color: #dc2626; }

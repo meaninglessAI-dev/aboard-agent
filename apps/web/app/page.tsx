@@ -1,19 +1,20 @@
 import { fetchToday } from "../lib/calendar";
+import { fetchApprovals } from "../lib/approvals";
 import { fetchBriefing } from "../lib/briefing";
 import { fetchHighlights } from "../lib/gmail";
 import {
   BriefingWidget, CalendarWidget, InboxWidget, TimetableWidget,
 } from "./components/widgets";
+import { ApprovalsWidget } from "./components/approvals-widget";
 
 const placeholders = [
   { title: "Tasks", body: "What needs doing, and what the agent is handling." },
   { title: "Social stats", body: "Post views, likes, and latest updates (v0.3)." },
-  { title: "Approvals", body: "Actions waiting for your approval." },
 ];
 
 export default async function Home() {
-  const [today, inbox, briefing] = await Promise.all([
-    fetchToday(), fetchHighlights(), fetchBriefing(),
+  const [today, inbox, briefing, approvals] = await Promise.all([
+    fetchToday(), fetchHighlights(), fetchBriefing(), fetchApprovals(),
   ]);
   return (
     <main>
@@ -27,6 +28,7 @@ export default async function Home() {
         <TimetableWidget events={today.events} status={today.status} timezone={today.timezone} />
         <InboxWidget messages={inbox.messages} status={inbox.status} />
         <BriefingWidget payload={briefing} />
+        <ApprovalsWidget payload={approvals} />
         {placeholders.map((widget) => (
           <article key={widget.title} className="card">
             <h2>{widget.title}</h2>

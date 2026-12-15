@@ -375,3 +375,44 @@ def calendar_status(store: EventStore | None = None) -> str:
         return "not_connected"
     store = store or EventStore()
     return "ok" if store.has_synced() else "never_synced"
+
+
+def _post_json(url: str, access_token: str, payload: dict) -> dict:
+    request = urllib.request.Request(
+        url, data=json.dumps(payload).encode("utf-8"),
+        headers={"Authorization": f"Bearer {access_token}",
+                 "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        raise CalendarError(f"Calendar API {exc.code}: {body[:300]}") from exc
+
+
+def create_event(summary: str, start: str, end: str,
+                 description: str | None = None,
+                 location: str | None = None,
+                 calendar_id: str = "primary") -> dict:
+    """Create a calendar event. Approval-gated at the tool layer."""
+    if os.environ.get("ABOARD_DEMO_DATA") == "1":
+        return {"status": "demo", "event_id": "demo-created",
+                "summary": summary, "start": start, "end": end}
+    tz = user_timezone()
+    payload: dict = {
+        "summary": summary,
+        "start": {"dateTime": start, "timeZone": str(tz)},
+        "end": {"dateTime": end, "timeZone": str(tz)},
+    }
+    if description:
+        payload["description"] = description
+    if location:
+        payload["location"] = location
+    created = _post_json(
+        f"{API_BASE}/calendars/{urllib.parse.quote(calendar_id)}/events",
+        valid_access_token(), payload)
+    return {"status": "created", "event_id": created.get("id"),
+            "html_link": created.get("htmlLink"), "summary": summary,
+            "start": start, "end": end}

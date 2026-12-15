@@ -321,3 +321,52 @@ def read_thread(thread_id: str) -> dict:
             "body": _extract_text(message.get("payload", {}))[:20_000],
         })
     return {"thread_id": thread_id, "messages": messages}
+
+
+def _post_json(url: str, access_token: str, payload: dict) -> dict:
+    request = urllib.request.Request(
+        url, data=json.dumps(payload).encode("utf-8"),
+        headers={"Authorization": f"Bearer {access_token}",
+                 "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        raise GmailError(f"Gmail API {exc.code}: {body[:300]}") from exc
+
+
+def _raw_message(to: str, subject: str, body: str) -> str:
+    from email.message import EmailMessage
+
+    message = EmailMessage()
+    message["To"] = to
+    message["Subject"] = subject
+    message.set_content(body)
+    return base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
+
+
+def create_draft(to: str, subject: str, body: str) -> dict:
+    """Create a Gmail draft. Approval-gated at the tool layer."""
+    if os.environ.get("ABOARD_DEMO_DATA") == "1":
+        return {"status": "demo", "draft_id": "demo-draft",
+                "to": to, "subject": subject}
+    created = _post_json(
+        f"{API_BASE}/drafts", valid_access_token(),
+        {"message": {"raw": _raw_message(to, subject, body)}})
+    return {"status": "draft_created", "draft_id": created.get("id"),
+            "to": to, "subject": subject}
+
+
+def send_message(to: str, subject: str, body: str) -> dict:
+    """Send an email. Approval-gated at the tool layer, always."""
+    if os.environ.get("ABOARD_DEMO_DATA") == "1":
+        return {"status": "demo", "message_id": "demo-sent",
+                "to": to, "subject": subject}
+    sent = _post_json(
+        f"{API_BASE}/messages/send", valid_access_token(),
+        {"raw": _raw_message(to, subject, body)})
+    return {"status": "sent", "message_id": sent.get("id"),
+            "thread_id": sent.get("threadId"), "to": to, "subject": subject}

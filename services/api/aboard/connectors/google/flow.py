@@ -41,11 +41,12 @@ def client_credentials() -> tuple[str, str]:
     return client_id, client_secret
 
 
-def connect(port: int = 8765, open_browser: bool = True) -> dict:
+def connect(port: int = 8765, open_browser: bool = True,
+            write: bool = False) -> dict:
     """Run the full consent flow and persist encrypted tokens."""
     client_id, client_secret = client_credentials()
     redirect_uri = f"http://localhost:{port}/oauth/callback"
-    request = oauth.build_auth_request(client_id, redirect_uri)
+    request = oauth.build_auth_request(client_id, redirect_uri, write=write)
 
     server = http.server.HTTPServer(("127.0.0.1", port), _CallbackHandler)
     thread = threading.Thread(target=server.handle_request, daemon=True)
@@ -72,5 +73,6 @@ def connect(port: int = 8765, open_browser: bool = True) -> dict:
     import time
 
     tokens["obtained_at"] = int(time.time())
+    tokens["write_scopes"] = write
     TokenStore().save(tokens)
     return tokens

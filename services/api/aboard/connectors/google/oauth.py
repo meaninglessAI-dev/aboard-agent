@@ -21,13 +21,25 @@ from dataclasses import dataclass
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 
-# Phase A: read-only. Write scopes arrive approval-gated in phase B.
-SCOPES = [
+# Phase A: read-only.
+READ_SCOPES = [
     "https://www.googleapis.com/auth/calendar.readonly",
     "https://www.googleapis.com/auth/gmail.readonly",
     "openid",
     "email",
 ]
+# Phase B: approval-gated writes. Requested only when the owner opts in
+# with `aboard connectors connect google --write`. Never full mailbox.
+WRITE_SCOPES = [
+    "https://www.googleapis.com/auth/calendar.events",
+    "https://www.googleapis.com/auth/gmail.compose",
+    "https://www.googleapis.com/auth/gmail.send",
+]
+SCOPES = READ_SCOPES
+
+
+def scopes_for(write: bool = False) -> list[str]:
+    return READ_SCOPES + WRITE_SCOPES if write else list(READ_SCOPES)
 
 
 class OAuthError(Exception):
@@ -53,14 +65,15 @@ class AuthRequest:
     code_verifier: str
 
 
-def build_auth_request(client_id: str, redirect_uri: str) -> AuthRequest:
+def build_auth_request(client_id: str, redirect_uri: str,
+                       write: bool = False) -> AuthRequest:
     verifier, challenge = make_pkce_pair()
     state = secrets.token_urlsafe(32)
     params = {
         "client_id": client_id,
         "redirect_uri": redirect_uri,
         "response_type": "code",
-        "scope": " ".join(SCOPES),
+        "scope": " ".join(scopes_for(write)),
         "access_type": "offline",
         # Force consent so Google re-issues a refresh token on reconnect.
         "prompt": "consent",

@@ -20,10 +20,24 @@ v0.2 phase A is **read-only**:
 | `gmail.readonly` | Read mail | Syncs **metadata only** (subject, sender, date, snippet, labels) for the last 30 days of inbox; full thread bodies are fetched on demand when opened, never mirrored |
 | `openid`, `email` | Identify the account | Shows which account is connected |
 
-Aboard never requests full mailbox access (`mail.google.com`). Write
-actions — creating events, drafting, sending — arrive later in phase B,
-approval-gated, with their own scopes (`calendar.events`,
-`gmail.compose`, `gmail.send`) that you consent to separately.
+Aboard never requests full mailbox access (`mail.google.com`).
+
+### Optional: approval-gated writes (phase B)
+
+Write actions — creating events, drafting, sending — use separate
+scopes (`calendar.events`, `gmail.compose`, `gmail.send`) that are
+requested **only** when you opt in:
+
+```bash
+aboard connectors connect google --write
+```
+
+Even then, nothing runs on its own. Calling a write tool
+(`calendar.create_event`, `gmail.create_draft`, `gmail.send`) queues a
+pending approval showing exactly what would happen; it executes only
+after you approve it in the dashboard or with
+`aboard approvals approve <id>`, exactly once. Rejecting it means it
+never runs.
 
 ## Step 1: Create a Google Cloud project
 

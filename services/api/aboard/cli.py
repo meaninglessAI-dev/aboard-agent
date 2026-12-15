@@ -13,6 +13,8 @@ connectors_app = typer.Typer(help="Manage connectors (Google Calendar + Gmail, .
 app.add_typer(connectors_app, name="connectors")
 tools_app = typer.Typer(help="Inspect and call agent tools.")
 app.add_typer(tools_app, name="tools")
+approvals_app = typer.Typer(help="Review approval-gated actions.")
+app.add_typer(approvals_app, name="approvals")
 
 
 @app.command()
@@ -52,7 +54,8 @@ def jobs_list() -> None:
 
 
 @connectors_app.command("connect")
-def connectors_connect(name: str, port: int = 8765) -> None:
+def connectors_connect(name: str, port: int = 8765,
+                       write: bool = False) -> None:
     """Connect a connector, e.g. `aboard connectors connect google`."""
     if name != "google":
         typer.echo(f"Unknown connector: {name} (available: google)")
@@ -60,13 +63,15 @@ def connectors_connect(name: str, port: int = 8765) -> None:
     from aboard.connectors.google import flow, oauth
 
     try:
-        flow.connect(port=port)
+        flow.connect(port=port, write=write)
     except oauth.OAuthError as exc:
         typer.echo(f"Google connect failed: {exc}")
         if exc.hint:
             typer.echo(exc.hint)
         raise typer.Exit(code=1) from exc
-    typer.echo("Google connected (Calendar + Gmail, read-only). Tokens stored encrypted.")
+    mode = "read + approval-gated writes" if write else "read-only"
+    typer.echo(f"Google connected (Calendar + Gmail, {mode}). "
+               "Tokens stored encrypted.")
 
 
 @connectors_app.command("disconnect")
@@ -249,3 +254,44 @@ def jobs_run_due() -> None:
         typer.echo("No jobs due.")
     for name, result in results.items():
         typer.echo(f"{name}: {result}")
+
+
+@approvals_app.command("list")
+def approvals_list(all: bool = False) -> None:
+    """List pending approvals (or all with --all)."""
+    from aboard.core.approvals import ApprovalStore
+
+    items = ApprovalStore().list(status=None if all else "pending")
+    if not items:
+        typer.echo("No pending approvals 🎉" if not all else "No approvals yet.")
+        return
+    for item in items:
+        typer.echo(f"#{item['id']} [{item['status']}] {item['description']}")
+
+
+@approvals_app.command("approve")
+def approvals_approve(approval_id: int) -> None:
+    """Approve and execute a pending action, exactly once."""
+    from aboard.core import approvals
+
+    try:
+        item = approvals.approve(approval_id)
+    except Exception as exc:
+        typer.echo(f"Approval failed: {exc}")
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"#{item['id']} approved and executed: {item['description']}")
+    if item.get("result"):
+        typer.echo(item["result"])
+
+
+@approvals_app.command("reject")
+def approvals_reject(approval_id: int) -> None:
+    """Reject a pending action; it will never run."""
+    from aboard.core import approvals
+
+    try:
+        item = approvals.reject(approval_id)
+    except approvals.ApprovalError as exc:
+        typer.echo(str(exc))
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"#{item['id']} rejected: {item['description']}")

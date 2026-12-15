@@ -1,0 +1,47 @@
+:root { color-scheme: light dark; }
+body {
+  font-family: system-ui, sans-serif;
+  margin: 0; padding: 2rem;
+}
+.tagline { color: #666; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1rem; align-items: start;
+}
+.card {
+  border: 1px solid #ddd; border-radius: 12px; padding: 1rem;
+}
+.card h2 { margin-top: 0; font-size: 1.1rem; }
+.badge {
+  margin-left: 0.5rem; padding: 0.1rem 0.45rem; border-radius: 999px;
+  background: #2563eb; color: #fff; font-size: 0.72rem; vertical-align: middle;
+}
+.event-list { list-style: none; margin: 0; padding: 0; }
+.event-list li {
+  display: flex; gap: 0.75rem; padding: 0.4rem 0.5rem; border-radius: 8px;
+}
+.event-list li.next-up { background: rgba(37, 99, 235, 0.12); }
+.event-time { font-variant-numeric: tabular-nums; color: #666; min-width: 3.4rem; }
+.event-location { color: #888; }
+.empty { color: #666; }
+.empty-title { font-weight: 600; color: inherit; }
+.all-day { color: #666; margin: 0 0 0.5rem; }
+.timetable { position: relative; }
+.hour-row {
+  position: absolute; left: 0; right: 0;
+  border-top: 1px solid rgba(128, 128, 128, 0.25);
+}
+.hour-label {
+  font-size: 0.72rem; color: #888; font-variant-numeric: tabular-nums;
+}
+.now-line {
+  position: absolute; left: 3.5rem; right: 0; height: 2px;
+  background: #dc2626; z-index: 2;
+}
+.timetable-event {
+  position: absolute; box-sizing: border-box; overflow: hidden;
+  background: rgba(37, 99, 235, 0.85); color: #fff;
+  border-radius: 8px; padding: 0.25rem 0.5rem; font-size: 0.8rem;
+  display: flex; flex-direction: column; z-index: 1;
+}

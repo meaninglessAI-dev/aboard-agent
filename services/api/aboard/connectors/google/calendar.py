@@ -9,12 +9,14 @@ Events are stored in SQLite (UTC), queried by the dashboard/API/CLI.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 from aboard.connectors.google import oauth
@@ -22,6 +24,32 @@ from aboard.connectors.google.flow import client_credentials
 from aboard.connectors.google.store import TokenStore, aboard_home
 
 API_BASE = "https://www.googleapis.com/calendar/v3"
+
+
+def user_timezone() -> ZoneInfo | timezone:
+    """Configured timezone (ABOARD_TIMEZONE, e.g. Asia/Shanghai).
+
+    Defaults to the system local timezone. "Today" is always computed in
+    this timezone, never in UTC.
+    """
+    name = os.environ.get("ABOARD_TIMEZONE")
+    if name:
+        return ZoneInfo(name)
+    local = datetime.now().astimezone().tzinfo
+    return local or timezone.utc
+
+
+def _normalise_utc(value: str | None) -> str | None:
+    """Normalise a Google dateTime (any offset) to a UTC ISO string.
+
+    All-day dates (YYYY-MM-DD) are returned unchanged.
+    """
+    if not value or "T" not in value:
+        return value
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc).isoformat()
 
 
 class CalendarError(Exception):
@@ -124,7 +152,7 @@ class EventStore:
         start = event.get("start", {})
         end = event.get("end", {})
         all_day = "date" in start
-        start_utc = start.get("dateTime") or start.get("date")
+        start_utc = _normalise_utc(start.get("dateTime") or start.get("date"))
         if not start_utc:
             return
         if event.get("status") == "cancelled":
@@ -143,8 +171,10 @@ class EventStore:
                 (
                     calendar_id, event["id"], event.get("summary"),
                     event.get("description"), event.get("location"),
-                    start_utc, end.get("dateTime") or end.get("date"),
-                    int(all_day), event.get("status"), event.get("updated"),
+                    start_utc,
+                    _normalise_utc(end.get("dateTime") or end.get("date")),
+                    int(all_day), event.get("status"),
+                    _normalise_utc(event.get("updated")),
                 ),
             )
         self.conn.commit()
@@ -155,23 +185,75 @@ class EventStore:
         )
         self.conn.commit()
 
-    def events_between(self, start_iso: str, end_iso: str) -> list[dict]:
-        rows = self.conn.execute(
-            """
-            SELECT * FROM calendar_events
-            WHERE start_utc >= ? AND start_utc < ?
-            ORDER BY start_utc
-            """,
-            (start_iso, end_iso),
-        ).fetchall()
-        return [dict(row) for row in rows]
+    def events_between(
+        self, start: datetime | str, end: datetime | str,
+        tz: ZoneInfo | timezone | None = None,
+    ) -> list[dict]:
+        """Events starting in [start, end).
 
-    def events_today(self, now: datetime | None = None) -> list[dict]:
-        now = now or datetime.now(timezone.utc)
-        start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        Timed events are compared as UTC instants; all-day events are
+        matched by their local date in `tz` (default: user timezone).
+        """
+        tz = tz or user_timezone()
+        if isinstance(start, str):
+            start = datetime.fromisoformat(start.replace("Z", "+00:00"))
+        if isinstance(end, str):
+            end = datetime.fromisoformat(end.replace("Z", "+00:00"))
+        if start.tzinfo is None:
+            start = start.replace(tzinfo=timezone.utc)
+        if end.tzinfo is None:
+            end = end.replace(tzinfo=timezone.utc)
+        start_date = start.astimezone(tz).date()
+        end_date = end.astimezone(tz).date()
+        rows = self.conn.execute(
+            "SELECT * FROM calendar_events ORDER BY all_day DESC, start_utc"
+        ).fetchall()
+        result = []
+        for row in rows:
+            event = dict(row)
+            if event["all_day"]:
+                try:
+                    event_date = date.fromisoformat(event["start_utc"])
+                except ValueError:
+                    continue
+                if start_date <= event_date < end_date or (
+                    end_date == start_date and event_date == start_date
+                ):
+                    result.append(event)
+            else:
+                start_dt = datetime.fromisoformat(event["start_utc"])
+                if start <= start_dt < end:
+                    result.append(event)
+        return result
+
+    def events_today(
+        self, now: datetime | None = None,
+        tz: ZoneInfo | timezone | None = None,
+    ) -> list[dict]:
+        """Today's events in the user's local timezone (not UTC)."""
+        tz = tz or user_timezone()
+        now_local = (now or datetime.now(timezone.utc)).astimezone(tz)
+        start_local = datetime.combine(now_local.date(), time.min, tzinfo=tz)
         return self.events_between(
-            start.isoformat(), (start + timedelta(days=1)).isoformat()
+            start_local.astimezone(timezone.utc),
+            (start_local + timedelta(days=1)).astimezone(timezone.utc),
+            tz=tz,
         )
+
+    def has_synced(self) -> bool:
+        row = self.conn.execute(
+            "SELECT 1 FROM sync_state WHERE key LIKE 'calendar_sync_token:%' "
+            "OR key = 'calendar_last_sync' LIMIT 1"
+        ).fetchone()
+        return row is not None
+
+    def mark_synced(self) -> None:
+        self.conn.execute(
+            "INSERT OR REPLACE INTO sync_state (key, value) "
+            "VALUES ('calendar_last_sync', ?)",
+            (datetime.now(timezone.utc).isoformat(),),
+        )
+        self.conn.commit()
 
 
 def list_calendars(access_token: str) -> list[dict]:
@@ -222,6 +304,7 @@ def sync_calendar(
         page_token = data.get("nextPageToken")
         if not page_token:
             store.set_sync_token(calendar_id, data.get("nextSyncToken"))
+            store.mark_synced()
             return count
 
 
@@ -233,3 +316,50 @@ def sync_all(store: EventStore | None = None) -> dict[str, int]:
     for calendar in list_calendars(access_token):
         results[calendar["id"]] = sync_calendar(access_token, store, calendar["id"])
     return results
+
+
+def demo_events_today(
+    now: datetime | None = None, tz: ZoneInfo | timezone | None = None,
+) -> list[dict]:
+    """Sample events for today, for contributors without Google credentials.
+
+    Enabled with ABOARD_DEMO_DATA=1 on the API, or NEXT_PUBLIC_ABOARD_DEMO=1
+    on the web dashboard.
+    """
+    tz = tz or user_timezone()
+    today = (now or datetime.now(timezone.utc)).astimezone(tz).date()
+    samples = [
+        ("Demo: team standup", 9, 0, 9, 30, "Video call"),
+        ("Demo: focus block", 10, 0, 12, 0, None),
+        ("Demo: lunch with a friend", 12, 30, 13, 30, "Cafe"),
+        ("Demo: gym", 18, 0, 19, 0, None),
+    ]
+    events = [{
+        "calendar_id": "demo", "event_id": "demo-all-day",
+        "summary": "Demo: all-day reminder", "description": None,
+        "location": None, "start_utc": today.isoformat(),
+        "end_utc": (today + timedelta(days=1)).isoformat(),
+        "all_day": 1, "status": "confirmed", "updated_utc": None,
+    }]
+    for index, (summary, sh, sm, eh, em, location) in enumerate(samples):
+        start = datetime.combine(today, time(sh, sm), tzinfo=tz)
+        end = datetime.combine(today, time(eh, em), tzinfo=tz)
+        events.append({
+            "calendar_id": "demo", "event_id": f"demo-{index}",
+            "summary": summary, "description": None, "location": location,
+            "start_utc": start.astimezone(timezone.utc).isoformat(),
+            "end_utc": end.astimezone(timezone.utc).isoformat(),
+            "all_day": 0, "status": "confirmed", "updated_utc": None,
+        })
+    return events
+
+
+def calendar_status(store: EventStore | None = None) -> str:
+    """One of: demo, not_connected, never_synced, ok."""
+    if os.environ.get("ABOARD_DEMO_DATA") == "1":
+        return "demo"
+    tokens = TokenStore().load()
+    if not tokens or not tokens.get("refresh_token"):
+        return "not_connected"
+    store = store or EventStore()
+    return "ok" if store.has_synced() else "never_synced"

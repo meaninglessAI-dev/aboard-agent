@@ -100,15 +100,33 @@ def connectors_sync(name: str = typer.Argument("google-calendar")) -> None:
 
 @app.command()
 def today() -> None:
-    """Show today's synced calendar events."""
-    from aboard.connectors.google.calendar import EventStore
+    """Show today's synced calendar events, in local time."""
+    from datetime import datetime
 
-    events = EventStore().events_today()
+    from aboard.connectors.google import calendar as google_calendar
+
+    tz = google_calendar.user_timezone()
+    store = google_calendar.EventStore()
+    status = google_calendar.calendar_status(store)
+    if status == "not_connected":
+        typer.echo("Google is not connected. Run `aboard connectors connect google`.")
+        return
+    if status == "never_synced":
+        typer.echo("Connected, but never synced. Run "
+                   "`aboard connectors sync google-calendar`.")
+        return
+    events = (google_calendar.demo_events_today(tz=tz) if status == "demo"
+              else store.events_today(tz=tz))
     if not events:
-        typer.echo("No events today (run `aboard connectors sync google-calendar`).")
+        typer.echo("Nothing scheduled today 🎉")
         return
     for event in events:
-        typer.echo(f"{event['start_utc']}  {event['summary'] or '(no title)'}")
+        if event["all_day"]:
+            when = "all day"
+        else:
+            when = datetime.fromisoformat(
+                event["start_utc"]).astimezone(tz).strftime("%H:%M")
+        typer.echo(f"{when}  {event['summary'] or '(no title)'}")
 
 
 @app.command()

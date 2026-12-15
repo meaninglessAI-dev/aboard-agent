@@ -6,7 +6,7 @@ Aboard Agent is an open-source, always-on personal agent with a real dashboard �
 
 Bring your own AI API key and use the model you prefer: ChatGPT, Claude, Gemini, DeepSeek, Qwen, a local model, or any OpenAI-compatible provider. Your agent is not locked to one AI company, and your data stays under your control.
 
-> Status: early development (v0.2 in progress). Google Calendar + Gmail connectors, live dashboard widgets, agent tools, and the daily briefing job work today — including a zero-setup demo mode. Channels (Telegram/Discord/WhatsApp) land in v0.3. See [docs/roadmap.md](docs/roadmap.md).
+> Status: early development (v0.3 in progress). Google Calendar + Gmail connectors, live dashboard widgets, agent tools, daily briefing job, approval-gated writes, and the Telegram channel (commands, approval buttons, briefing push) work today — including a zero-setup demo mode. See [docs/roadmap.md](docs/roadmap.md).
 
 ## Why Aboard?
 
@@ -64,11 +64,17 @@ aboard connectors sync gmail
 aboard run
 ```
 
+To talk to Aboard from Telegram, follow the
+[Telegram setup guide](docs/telegram-setup.md) — create your own bot
+with @BotFather, set `TELEGRAM_BOT_TOKEN`, pair yourself as owner,
+and `aboard run` does the rest.
+
 ## Roadmap
 
 - **v0.1** — repo, vision/architecture docs, local chat + memory + `AGENT.md`/`SKILL.md` loading, dashboard shell, provider adapter interfaces, scheduler + CLI skeleton.
-- **v0.2** (in progress) — Google Calendar + Gmail connectors ✅, calendar/timetable/inbox/briefing widgets ✅, agent tools ✅, daily briefing job ✅; approval-gated writes and real-account verification remaining.
-- **v0.3** — Telegram + Discord channels, social connectors + stats widgets, proactive reminders/briefings, approval flow. WhatsApp channel after that.
+- **v0.2** — Google Calendar + Gmail connectors, calendar/timetable/inbox/briefing widgets, agent tools, daily briefing job, approval-gated writes ✅ (real-account verification remaining).
+- **v0.3** (in progress) — Telegram channel ✅ (commands, approval buttons, briefing push); Discord, social connectors + stats widgets, and WhatsApp after that.
+- **v0.4** — agent loop + provider adapters: free-text chat on every channel.
 - **Later** — more connectors, mobile, and BizBoard: a separate business-agent project (WhatsApp Business, business trend reports) built on the proven core.
 
 ## Contributing

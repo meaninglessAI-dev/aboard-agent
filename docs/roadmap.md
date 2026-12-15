@@ -9,7 +9,7 @@
 - TypeScript dashboard shell with widget layout
 - `AGENT.md` / `SKILL.md` loading design
 
-## v0.2 — First connectors (in progress)
+## v0.2 — First connectors ✅ (verification pending)
 
 Done:
 
@@ -28,15 +28,32 @@ Done:
 
 Remaining:
 
-- Verification against a real Google account, then close #1–#7
-- Local chat + long-term memory
+- Verification against a real Google account, then close #1–#7, #9
 
-## v0.3 — Channels and social
+## v0.3 — Telegram channel (in progress)
 
-- Telegram channel, then Discord
-- Social connectors + stats widgets (views, likes, latest posts)
-- Proactive reminders/briefings and the approval flow in every channel
-- WhatsApp channel via the official Cloud API
+Done:
+
+- Channel core: owner pairing (deny-by-default, private chat only),
+  message routing shared by future channels
+- Telegram client: bring-your-own BotFather bot, long polling,
+  inline keyboards ([setup guide](telegram-setup.md))
+- Commands: `/today`, `/inbox`, `/briefing`, `/approvals`, `/help`
+- Approvals over Telegram: push + inline Approve/Reject, same queue
+  as the dashboard
+- Daily briefing delivery to Telegram (opt-out available)
+
+Remaining:
+
+- Verification against a real bot, then close #10–#14
+- Optional webhook mode for VPS deployments (#16)
+
+## v0.4 — Agent loop
+
+- Provider adapters (BYO API key) + agent loop with tool calling
+- Free-text chat on Telegram, CLI, and dashboard; long-term memory
+- Then: Discord channel, social connectors + stats widgets, WhatsApp
+  via the official Cloud API
 
 ## Later
 

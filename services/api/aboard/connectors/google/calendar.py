@@ -240,6 +240,18 @@ class EventStore:
             tz=tz,
         )
 
+    def search_events(self, query: str, limit: int = 20) -> list[dict]:
+        like = f"%{query}%"
+        rows = self.conn.execute(
+            """
+            SELECT * FROM calendar_events
+            WHERE summary LIKE ? OR description LIKE ? OR location LIKE ?
+            ORDER BY start_utc LIMIT ?
+            """,
+            (like, like, like, limit),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
     def has_synced(self) -> bool:
         row = self.conn.execute(
             "SELECT 1 FROM sync_state WHERE key LIKE 'calendar_sync_token:%' "

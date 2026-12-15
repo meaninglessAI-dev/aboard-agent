@@ -11,6 +11,8 @@ jobs_app = typer.Typer(help="Manage scheduled jobs.")
 app.add_typer(jobs_app, name="jobs")
 connectors_app = typer.Typer(help="Manage connectors (Google Calendar + Gmail, ...).")
 app.add_typer(connectors_app, name="connectors")
+tools_app = typer.Typer(help="Inspect and call agent tools.")
+app.add_typer(tools_app, name="tools")
 
 
 @app.command()
@@ -170,3 +172,35 @@ def doctor() -> None:
 
 if __name__ == "__main__":
     app()
+
+
+@tools_app.command("list")
+def tools_list() -> None:
+    """List agent tools and whether they need approval."""
+    from aboard.core.tools import TOOLS
+
+    for tool in TOOLS.values():
+        gate = "approval" if tool.requires_approval else "read"
+        typer.echo(f"{tool.name:22s} [{gate}] {tool.description}")
+
+
+@tools_app.command("call")
+def tools_call(name: str, arguments_json: str = typer.Argument("{}")) -> None:
+    """Call an agent tool with JSON arguments, e.g.
+    aboard tools call gmail.search '{"query": "invoice"}'"""
+    import json
+
+    from aboard.core import ApprovalRequired
+    from aboard.core.tools import ToolError, call_tool
+
+    try:
+        arguments = json.loads(arguments_json)
+    except json.JSONDecodeError as exc:
+        typer.echo(f"Invalid JSON arguments: {exc}")
+        raise typer.Exit(code=1) from exc
+    try:
+        result = call_tool(name, arguments)
+    except (ToolError, ApprovalRequired) as exc:
+        typer.echo(str(exc))
+        raise typer.Exit(code=1) from exc
+    typer.echo(json.dumps(result, indent=2, ensure_ascii=False, default=str))

@@ -7,6 +7,7 @@ full resync.
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import sqlite3
@@ -146,6 +147,18 @@ class MessageStore:
         ).fetchall()
         return [dict(row) for row in rows]
 
+    def search_messages(self, query: str, limit: int = 20) -> list[dict]:
+        like = f"%{query}%"
+        rows = self.conn.execute(
+            """
+            SELECT * FROM gmail_messages
+            WHERE subject LIKE ? OR sender LIKE ? OR snippet LIKE ?
+            ORDER BY internal_date_ms DESC LIMIT ?
+            """,
+            (like, like, like, limit),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
     def recent(self, limit: int = 20) -> list[dict]:
         rows = self.conn.execute(
             "SELECT * FROM gmail_messages ORDER BY internal_date_ms DESC LIMIT ?",
@@ -266,3 +279,45 @@ def gmail_status(store: MessageStore | None = None) -> str:
         return "not_connected"
     store = store or MessageStore()
     return "ok" if store.has_synced() else "never_synced"
+
+
+def _extract_text(payload: dict) -> str:
+    """Plain-text body from a Gmail payload, walking multipart parts."""
+    mime = payload.get("mimeType", "")
+    body = payload.get("body", {})
+    data = body.get("data")
+    if mime == "text/plain" and data:
+        padded = data + "=" * (-len(data) % 4)
+        return base64.urlsafe_b64decode(padded).decode("utf-8", errors="replace")
+    texts = [_extract_text(part) for part in payload.get("parts", [])]
+    return "\n".join(text for text in texts if text)
+
+
+def read_thread(thread_id: str) -> dict:
+    """Fetch a full thread on demand (bodies are never mirrored locally)."""
+    if os.environ.get("ABOARD_DEMO_DATA") == "1":
+        message = next(
+            (m for m in demo_messages() if m["thread_id"] == thread_id), None)
+        if message is None:
+            raise GmailError(f"Demo thread not found: {thread_id}")
+        return {"thread_id": thread_id, "messages": [{
+            **message, "body": f"Demo body for: {message['subject']}",
+        }]}
+    access_token = valid_access_token()
+    data = _get_json(
+        f"{API_BASE}/threads/{urllib.parse.quote(thread_id)}?format=full",
+        access_token,
+    )
+    messages = []
+    for message in data.get("messages", []):
+        headers = _headers(message)
+        messages.append({
+            "message_id": message["id"],
+            "thread_id": message.get("threadId"),
+            "subject": headers.get("subject"),
+            "sender": headers.get("from"),
+            "date_header": headers.get("date"),
+            "snippet": message.get("snippet"),
+            "body": _extract_text(message.get("payload", {}))[:20_000],
+        })
+    return {"thread_id": thread_id, "messages": messages}

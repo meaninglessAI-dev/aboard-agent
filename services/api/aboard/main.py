@@ -90,6 +90,30 @@ def gmail_highlights(limit: int = 20) -> dict:
     return {"messages": messages, "status": status}
 
 
+@app.get("/api/tools")
+def tools() -> dict:
+    """Agent tool registry (neutral JSON Schemas for provider adapters)."""
+    from aboard.core.tools import tool_schemas
+
+    return {"tools": tool_schemas()}
+
+
+@app.post("/api/tools/{name}")
+def call_tool_endpoint(name: str, arguments: dict | None = None) -> dict:
+    """Call a read tool. Approval-gated tools return 403 until approved."""
+    from fastapi import HTTPException
+
+    from aboard.core import ApprovalRequired
+    from aboard.core.tools import ToolError, call_tool
+
+    try:
+        return {"result": call_tool(name, arguments or {})}
+    except ApprovalRequired as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ToolError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.get("/api/overview")
 def overview() -> dict:
     """Dashboard overview payload (skeleton data until connectors land)."""

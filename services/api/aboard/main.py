@@ -175,3 +175,38 @@ def overview() -> dict:
         "jobs": [job.__dict__ for job in DEFAULT_JOBS],
         "widgets": ["calendar", "timetable", "tasks", "social-stats", "latest-updates"],
     }
+
+
+@app.post("/api/chat")
+def chat_turn(payload: dict) -> dict:
+    """One dashboard chat turn through the agent loop (#21).
+
+    Sync handler: FastAPI runs it in a threadpool, so a slow model
+    turn never blocks the API. Writes stay approval-gated and surface
+    in the Approvals widget.
+    """
+    from fastapi import HTTPException
+
+    message = str(payload.get("message") or "").strip()
+    if not message:
+        raise HTTPException(status_code=422, detail="message is required")
+    from aboard.core.agent import run_turn
+
+    return {"reply": run_turn("dashboard", message)}
+
+
+@app.get("/api/chat/history")
+def chat_history() -> dict:
+    from aboard.core.agent import ConversationStore
+
+    return {"messages": [
+        {"role": m.role, "content": m.content}
+        for m in ConversationStore().history("dashboard")]}
+
+
+@app.post("/api/chat/reset")
+def chat_reset() -> dict:
+    from aboard.core.agent import reset_conversation
+
+    reset_conversation("dashboard")
+    return {"status": "ok"}

@@ -70,3 +70,23 @@ body {
   background: transparent; cursor: pointer; font: inherit;
 }
 .approval-error { color: #dc2626; }
+
+.chat-card { grid-column: span 2; }
+.chat-reset {
+  float: right; border: 1px solid #bbb; border-radius: 8px;
+  padding: 0.2rem 0.7rem; background: transparent; cursor: pointer;
+  font: inherit; font-size: 0.8rem;
+}
+.chat-log { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.75rem; }
+.chat-message { margin: 0; padding: 0.5rem 0.75rem; border-radius: 10px; white-space: pre-wrap; }
+.chat-user { align-self: flex-end; background: rgba(37, 99, 235, 0.15); }
+.chat-assistant { align-self: flex-start; background: rgba(128, 128, 128, 0.12); }
+.chat-input { display: flex; gap: 0.5rem; }
+.chat-input input {
+  flex: 1; border: 1px solid #bbb; border-radius: 8px;
+  padding: 0.45rem 0.7rem; font: inherit; background: transparent;
+}
+.chat-input button {
+  border: 1px solid #bbb; border-radius: 8px; padding: 0.45rem 1rem;
+  background: transparent; cursor: pointer; font: inherit;
+}

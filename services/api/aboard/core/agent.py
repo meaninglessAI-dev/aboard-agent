@@ -133,16 +133,21 @@ def _tool_result_text(result) -> str:
 def run_turn(channel: str, text: str, adapter=None,
              store: ConversationStore | None = None) -> str:
     """Run one free-text turn and return the reply text."""
+    store = store or ConversationStore()
     if adapter is None:
         from aboard.providers.openai_compatible import get_adapter
 
         try:
             adapter = get_adapter()
         except ProviderError as exc:
-            return f"{SETUP_REPLY}\n\n({exc})"
+            reply = f"{SETUP_REPLY}\n\n({exc})"
+            store.append(channel, "user", text)
+            store.append(channel, "assistant", reply)
+            return reply
         if adapter is None:
+            store.append(channel, "user", text)
+            store.append(channel, "assistant", SETUP_REPLY)
             return SETUP_REPLY
-    store = store or ConversationStore()
     from aboard.core.tools import call_tool, tool_schemas
 
     messages = [Message("system", system_prompt())]

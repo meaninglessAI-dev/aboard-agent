@@ -17,7 +17,9 @@ HELP_TEXT = (
     "/inbox — inbox highlights\n"
     "/briefing — today's briefing\n"
     "/approvals — actions waiting for your approval\n"
-    "/help — this message"
+    "/new — start a fresh conversation\n"
+    "/help — this message\n"
+    "Or just talk to me — free text works too."
 )
 
 COMMAND_MENU = [
@@ -25,6 +27,7 @@ COMMAND_MENU = [
     ("inbox", "Inbox highlights"),
     ("briefing", "Today's briefing"),
     ("approvals", "Pending approvals"),
+    ("new", "Start a fresh conversation"),
     ("help", "Show help"),
 ]
 
@@ -166,6 +169,20 @@ def build_router() -> Router:
     def approvals_command(message: InboundMessage,
                           argument: str) -> OutboundMessage:
         return _approvals_message()
+
+    @router.command("new")
+    def new_command(message: InboundMessage, argument: str) -> OutboundMessage:
+        from aboard.core.agent import reset_conversation
+
+        reset_conversation(message.channel)
+        return OutboundMessage("Fresh conversation started 🆕")
+
+    def text_handler(message: InboundMessage, text: str) -> OutboundMessage:
+        from aboard.core.agent import run_turn
+
+        return OutboundMessage(run_turn(message.channel, text))
+
+    router.text_handler = text_handler
 
     @router.callback("approve")
     def approve_callback(event: CallbackEvent) -> OutboundMessage:

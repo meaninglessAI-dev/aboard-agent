@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -133,6 +134,9 @@ class TelegramClient:
                 ]}
             self.call("sendMessage", payload)
 
+    def send_chat_action(self, chat_id: str, action: str = "typing") -> None:
+        self.call("sendChatAction", {"chat_id": chat_id, "action": action})
+
     def answer_callback(self, callback_id: str, text: str | None = None) -> None:
         payload: dict = {"callback_query_id": callback_id}
         if text:
@@ -223,14 +227,57 @@ def update_to_callback(update: dict) -> tuple[CallbackEvent, str, int | None] | 
     return event, str(query.get("id", "")), message.get("message_id")
 
 
+def _run_free_text(inbound: InboundMessage, client: TelegramClient,
+                   router: Router) -> None:
+    """Agent turn off the polling thread, with a typing indicator (#20).
+
+    A slow turn must never block commands or approval taps behind it.
+    """
+    stop = threading.Event()
+
+    def typing() -> None:
+        while not stop.is_set():
+            try:
+                client.send_chat_action(inbound.chat_id)
+            except TelegramError:
+                pass
+            stop.wait(4)
+
+    threading.Thread(target=typing, daemon=True).start()
+    try:
+        reply = router.text_handler(inbound, inbound.text.strip())  # type: ignore[misc]
+    except Exception as exc:  # never die silently in a worker thread
+        reply = OutboundMessage(f"⚠️ Something went wrong: {exc}")
+    finally:
+        stop.set()
+    try:
+        client.send_message(inbound.chat_id, reply)
+    except TelegramError:
+        pass
+
+
 def process_updates(updates: list[dict], client: TelegramClient,
-                    router: Router) -> int | None:
-    """Route one batch of updates; returns the next offset to persist."""
+                    router: Router,
+                    executor: Callable[[Callable[[], None]], None] | None = None
+                    ) -> int | None:
+    """Route one batch of updates; returns the next offset to persist.
+
+    Owner free text runs via `executor` (a daemon thread by default) so
+    agent turns don't block the polling loop; commands and callbacks
+    stay synchronous. Tests inject an inline executor.
+    """
+    if executor is None:
+        def executor(fn: Callable[[], None]) -> None:
+            threading.Thread(target=fn, daemon=True).start()
     next_offset: int | None = None
     for update in updates:
         next_offset = update["update_id"] + 1
         inbound = update_to_inbound(update)
         if inbound is not None:
+            if router.is_free_text(inbound):
+                executor(lambda inbound=inbound:
+                         _run_free_text(inbound, client, router))
+                continue
             reply = router.handle(inbound)
             if reply is not None:
                 client.send_message(inbound.chat_id, reply)

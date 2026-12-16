@@ -200,7 +200,7 @@ class Router:
                     f"{message.channel}` and send `/start <code>`.")
             return None
 
-        if command in self.commands:
+        if text.startswith("/") and command in self.commands:
             return self.commands[command](message, argument.strip())
         if text.startswith("/"):
             return OutboundMessage(
@@ -210,6 +210,14 @@ class Router:
         return OutboundMessage(
             "Free-text chat arrives with the agent loop (v0.4). "
             "For now try /today, /inbox, /briefing or /approvals.")
+
+    def is_free_text(self, message: InboundMessage) -> bool:
+        """Owner free text that should run off the polling thread (#20)."""
+        return (message.is_private
+                and not message.text.strip().startswith("/")
+                and self.text_handler is not None
+                and self.identities.is_owner(message.channel,
+                                             message.sender_id))
 
     def handle_callback(self, event: CallbackEvent) -> OutboundMessage | None:
         if not event.is_private:

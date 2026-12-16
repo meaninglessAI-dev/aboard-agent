@@ -58,9 +58,33 @@ def run(host: str = "127.0.0.1", port: int = 8000) -> None:
 
 
 @app.command()
-def chat() -> None:
-    """Talk to your agent in the terminal."""
-    typer.echo("Aboard chat is coming with the local agent loop (v0.2).")
+def chat(message: str = typer.Argument(None)) -> None:
+    """Talk to your agent in the terminal.
+
+    One-shot with an argument, or an interactive session without.
+    /new starts a fresh conversation; exit/quit leaves.
+    """
+    from aboard.core.agent import reset_conversation, run_turn
+
+    if message:
+        typer.echo(run_turn("cli", message))
+        return
+    typer.echo("Aboard chat — /new for a fresh conversation, exit to leave.")
+    while True:
+        try:
+            line = typer.prompt("you", prompt_suffix=" › ").strip()
+        except (EOFError, KeyboardInterrupt):
+            typer.echo()
+            return
+        if not line:
+            continue
+        if line.lower() in ("exit", "quit"):
+            return
+        if line == "/new":
+            reset_conversation("cli")
+            typer.echo("Fresh conversation started 🆕")
+            continue
+        typer.echo(run_turn("cli", line))
 
 
 @jobs_app.command("list")

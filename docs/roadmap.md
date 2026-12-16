@@ -9,7 +9,7 @@
 - TypeScript dashboard shell with widget layout
 - `AGENT.md` / `SKILL.md` loading design
 
-## v0.2 — First connectors ✅ (verification pending)
+## v0.2 — First connectors ✅
 
 Done:
 
@@ -26,11 +26,9 @@ Done:
 - Approval-gated writes (phase B): create event, draft, send — queued
   approvals, dashboard + CLI review, opt-in write scopes
 
-Remaining:
+Verified against a real Google account 2026-12-16; #1–#7, #9 closed.
 
-- Verification against a real Google account, then close #1–#7, #9
-
-## v0.3 — Telegram channel (in progress)
+## v0.3 — Telegram channel ✅
 
 Done:
 
@@ -43,17 +41,25 @@ Done:
   as the dashboard
 - Daily briefing delivery to Telegram (opt-out available)
 
+Verified with a real bot 2026-12-16; #10–#14 closed.
+
 Remaining:
 
-- Verification against a real bot, then close #10–#14
 - Optional webhook mode for VPS deployments (#16)
 
-## v0.4 — Agent loop
+## v0.4 — Agent loop ✅
 
-- Provider adapters (BYO API key) + agent loop with tool calling
-- Free-text chat on Telegram, CLI, and dashboard; long-term memory
-- Then: Discord channel, social connectors + stats widgets, WhatsApp
-  via the official Cloud API
+- Provider adapters (BYO API key): Anthropic native + OpenAI-compatible
+  (OpenAI, DeepSeek, Qwen, OpenRouter, Groq, local Ollama)
+  ([setup guide](provider-setup.md))
+- Agent loop with tool calling, cost caps, approval-gated writes,
+  untrusted-tool-output rule
+- Free-text chat on Telegram (off-thread + typing), CLI, and dashboard
+- Conversation history per channel (user + final reply only)
+
+Later milestones: Gemini native adapter, long-term memory, Discord
+channel, social connectors + stats widgets, WhatsApp via the official
+Cloud API.
 
 ## Later
 

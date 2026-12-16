@@ -6,12 +6,12 @@ Aboard Agent is an open-source, always-on personal agent with a real dashboard �
 
 Bring your own AI API key and use the model you prefer: ChatGPT, Claude, Gemini, DeepSeek, Qwen, a local model, or any OpenAI-compatible provider. Your agent is not locked to one AI company, and your data stays under your control.
 
-> Status: early development (v0.3 in progress). Google Calendar + Gmail connectors, live dashboard widgets, agent tools, daily briefing job, approval-gated writes, and the Telegram channel (commands, approval buttons, briefing push) work today — including a zero-setup demo mode. See [docs/roadmap.md](docs/roadmap.md).
+> Status: v0.4. Google Calendar + Gmail connectors, live dashboard widgets, agent tools, daily briefing job, approval-gated writes, the Telegram channel, and the agent loop (free-text chat on Telegram, CLI, and dashboard with your own AI API key) work today — verified against real Google and Telegram accounts, plus a zero-setup demo mode. See [docs/roadmap.md](docs/roadmap.md).
 
 ## Why Aboard?
 
 - **Dashboard-first** — calendar, timetable, tasks, social stats (post views, likes, latest updates), and agent activity in one view.
-- **Any AI API** — native adapters for OpenAI, Anthropic, and Google Gemini, plus an OpenAI-compatible adapter covering OpenRouter, DeepSeek, Qwen, Groq, Ollama/local models, and more.
+- **Any AI API** — native Anthropic adapter plus an OpenAI-compatible adapter covering OpenAI, OpenRouter, DeepSeek, Qwen, Groq, Ollama/local models, and more (Gemini native later).
 - **Always-on** — a built-in scheduler (cron-style jobs) runs your daily briefing, dashboard refreshes, reminders, and connector syncs by itself.
 - **Talk to it anywhere** — its own web UI first, then Telegram, Discord, and WhatsApp (official Cloud API). One memory and one approval flow across every channel.
 - **Extensible** — connectors, `SKILL.md` skills, and `AGENT.md` instructions/persona files.
@@ -69,12 +69,19 @@ To talk to Aboard from Telegram, follow the
 with @BotFather, set `TELEGRAM_BOT_TOKEN`, pair yourself as owner,
 and `aboard run` does the rest.
 
+For free-text chat, follow the
+[provider setup guide](docs/provider-setup.md) — bring your own AI
+API key (or run a local Ollama model), set `ABOARD_PROVIDER` and
+`ABOARD_MODEL`, then `aboard chat`, message the bot, or use the
+dashboard chat card.
+
 ## Roadmap
 
 - **v0.1** — repo, vision/architecture docs, local chat + memory + `AGENT.md`/`SKILL.md` loading, dashboard shell, provider adapter interfaces, scheduler + CLI skeleton.
-- **v0.2** — Google Calendar + Gmail connectors, calendar/timetable/inbox/briefing widgets, agent tools, daily briefing job, approval-gated writes ✅ (real-account verification remaining).
-- **v0.3** (in progress) — Telegram channel ✅ (commands, approval buttons, briefing push); Discord, social connectors + stats widgets, and WhatsApp after that.
-- **v0.4** — agent loop + provider adapters: free-text chat on every channel.
+- **v0.2** — Google Calendar + Gmail connectors, calendar/timetable/inbox/briefing widgets, agent tools, daily briefing job, approval-gated writes ✅ (verified on a real account).
+- **v0.3** — Telegram channel ✅ (commands, approval buttons, briefing push; verified with a real bot).
+- **v0.4** — agent loop + provider adapters ✅: free-text chat on Telegram, CLI, and dashboard; Anthropic native + OpenAI-compatible (OpenAI/DeepSeek/Qwen/OpenRouter/Groq/Ollama).
+- **Next** — Discord, social connectors + stats widgets, WhatsApp (official Cloud API), Gemini adapter, long-term memory.
 - **Later** — more connectors, mobile, and BizBoard: a separate business-agent project (WhatsApp Business, business trend reports) built on the proven core.
 
 ## Contributing

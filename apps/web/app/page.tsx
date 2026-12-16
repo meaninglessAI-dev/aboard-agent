@@ -3,11 +3,13 @@ import { fetchApprovals } from "../lib/approvals";
 import { fetchBriefing } from "../lib/briefing";
 import { fetchHighlights } from "../lib/gmail";
 import { fetchChatHistory } from "../lib/chat";
+import { fetchMemory } from "../lib/memory";
 import {
   BriefingWidget, CalendarWidget, InboxWidget, TimetableWidget,
 } from "./components/widgets";
 import { ApprovalsWidget } from "./components/approvals-widget";
 import { ChatWidget } from "./components/chat-widget";
+import { MemoryWidget } from "./components/memory-widget";
 
 const placeholders = [
   { title: "Tasks", body: "What needs doing, and what the agent is handling." },
@@ -15,9 +17,9 @@ const placeholders = [
 ];
 
 export default async function Home() {
-  const [today, inbox, briefing, approvals, chat] = await Promise.all([
+  const [today, inbox, briefing, approvals, chat, memory] = await Promise.all([
     fetchToday(), fetchHighlights(), fetchBriefing(), fetchApprovals(),
-    fetchChatHistory(),
+    fetchChatHistory(), fetchMemory(),
   ]);
   return (
     <main>
@@ -33,6 +35,7 @@ export default async function Home() {
         <BriefingWidget payload={briefing} />
         <ApprovalsWidget payload={approvals} />
         <ChatWidget payload={chat} />
+        <MemoryWidget payload={memory} />
         {placeholders.map((widget) => (
           <article key={widget.title} className="card">
             <h2>{widget.title}</h2>

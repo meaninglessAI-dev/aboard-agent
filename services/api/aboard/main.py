@@ -210,3 +210,37 @@ def chat_reset() -> dict:
 
     reset_conversation("dashboard")
     return {"status": "ok"}
+
+
+@app.get("/api/memory")
+def memory_list() -> dict:
+    from aboard.core.memory import MemoryStore
+
+    return {"facts": [
+        {"text": f.text, "date": f.date} for f in MemoryStore().facts()]}
+
+
+@app.post("/api/memory")
+def memory_add(payload: dict) -> dict:
+    from fastapi import HTTPException
+
+    from aboard.core.memory import MemoryError, MemoryStore
+
+    try:
+        fact = MemoryStore().add(str(payload.get("text") or ""))
+    except MemoryError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"fact": {"text": fact.text, "date": fact.date}}
+
+
+@app.delete("/api/memory")
+def memory_forget(payload: dict) -> dict:
+    from fastapi import HTTPException
+
+    from aboard.core.memory import MemoryError, MemoryStore
+
+    try:
+        fact = MemoryStore().forget(str(payload.get("selector") or ""))
+    except MemoryError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"forgotten": {"text": fact.text, "date": fact.date}}

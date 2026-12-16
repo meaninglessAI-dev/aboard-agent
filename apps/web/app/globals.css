@@ -90,3 +90,16 @@ body {
   border: 1px solid #bbb; border-radius: 8px; padding: 0.45rem 1rem;
   background: transparent; cursor: pointer; font: inherit;
 }
+
+.memory-list { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+.memory-list li {
+  display: flex; justify-content: space-between; gap: 0.75rem;
+  padding: 0.4rem 0.5rem; border-radius: 8px; align-items: baseline;
+}
+.memory-list li:hover { background: rgba(128, 128, 128, 0.08); }
+.memory-date { color: #888; font-size: 0.82rem; }
+.memory-list button {
+  border: 1px solid #bbb; border-radius: 8px; padding: 0.15rem 0.6rem;
+  background: transparent; cursor: pointer; font: inherit; font-size: 0.8rem;
+  white-space: nowrap;
+}

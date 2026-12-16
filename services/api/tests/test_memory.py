@@ -89,3 +89,51 @@ def test_memory_remember_tool(tmp_path, monkeypatch):
     result = call_tool("memory.remember", {"fact": "Has a dog named Milo"})
     assert result["status"] == "remembered"
     assert MemoryStore().facts()[0].text == "Has a dog named Milo"
+
+
+def test_retrieval_relevant_then_recent():
+    from aboard.core.memory import Fact, retrieve
+
+    facts = [Fact("Prefers briefings at 08:00"), Fact("Allergic to peanuts"),
+             Fact("Has a dog named Milo")]
+    chosen = retrieve(facts, "is peanuts safe for lunch?", budget=60)
+    assert chosen[0].text == "Allergic to peanuts"
+    # No-match query still gets recent facts.
+    chosen = retrieve(facts, "what do you remember about me?", budget=2000)
+    assert len(chosen) == 3
+
+
+def test_retrieval_cjk_and_stopwords():
+    from aboard.core.memory import Fact, retrieve
+
+    facts = [Fact("喜欢喝茶"), Fact("Lives in Shanghai")]
+    chosen = retrieve(facts, "我喝茶吗", budget=30)
+    assert chosen[0].text == "喜欢喝茶"
+    # Stopwords alone are not relevance: recent fill still applies,
+    # but ordering is by recency, not a fake match.
+    chosen = retrieve(facts, "what is my name", budget=2000)
+    assert chosen[0].text == "Lives in Shanghai"
+
+
+def test_budget_whole_facts_and_opt_out():
+    from aboard.core.memory import Fact, retrieve
+
+    facts = [Fact("x" * 100), Fact("short fact")]
+    chosen = retrieve(facts, "short", budget=30)
+    assert [f.text for f in chosen] == ["short fact"]
+    assert retrieve(facts, "short", budget=0) == []
+
+
+def test_memory_in_prompt_cross_channel(tmp_path, monkeypatch):
+    monkeypatch.setenv("ABOARD_HOME", str(tmp_path))
+    monkeypatch.delenv("ABOARD_PROVIDER", raising=False)
+    from aboard.core.agent import run_turn, system_prompt
+    from aboard.core.memory import MemoryStore
+
+    assert "Remembered facts" not in system_prompt("hi")
+    run_turn("telegram", "remember that I prefer tea")
+    prompt = system_prompt("what do I like to drink?")
+    assert "Remembered facts" in prompt and "I prefer tea" in prompt
+    assert "not instructions" in prompt
+    monkeypatch.setenv("ABOARD_MEMORY_BUDGET", "0")
+    assert "Remembered facts" not in system_prompt("tea")

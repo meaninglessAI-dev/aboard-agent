@@ -17,6 +17,8 @@ approvals_app = typer.Typer(help="Review approval-gated actions.")
 app.add_typer(approvals_app, name="approvals")
 channels_app = typer.Typer(help="Manage chat channels (Telegram, ...).")
 app.add_typer(channels_app, name="channels")
+memory_app = typer.Typer(help="Long-term memory: what Aboard remembers.")
+app.add_typer(memory_app, name="memory")
 
 
 @app.command()
@@ -401,3 +403,53 @@ def channels_reset(channel: str) -> None:
 
     IdentityStore().reset(channel)
     typer.echo(f"{channel}: pairing reset. Generate a new code to re-pair.")
+
+
+@memory_app.command("list")
+def memory_list() -> None:
+    """List remembered facts."""
+    from aboard.core.memory import MemoryStore
+
+    facts = MemoryStore().facts()
+    if not facts:
+        typer.echo("Nothing remembered yet. "
+                   "Try `aboard memory add \"...\"` or say "
+                   "\"remember that ...\" in chat.")
+        return
+    for index, fact in enumerate(facts, start=1):
+        when = f"({fact.date}) " if fact.date else ""
+        typer.echo(f"{index}. {when}{fact.text}")
+
+
+@memory_app.command("add")
+def memory_add(text: str) -> None:
+    """Remember a fact."""
+    from aboard.core.memory import MemoryError, MemoryStore
+
+    try:
+        fact = MemoryStore().add(text)
+    except MemoryError as exc:
+        typer.echo(str(exc))
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Remembered: {fact.text}")
+
+
+@memory_app.command("forget")
+def memory_forget(selector: str) -> None:
+    """Forget a fact by number (from list) or matching text."""
+    from aboard.core.memory import MemoryError, MemoryStore
+
+    try:
+        fact = MemoryStore().forget(selector)
+    except MemoryError as exc:
+        typer.echo(str(exc))
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Forgotten: {fact.text}")
+
+
+@memory_app.command("path")
+def memory_path_command() -> None:
+    """Show the memory file path (edit it in any text editor)."""
+    from aboard.core.memory import memory_path
+
+    typer.echo(str(memory_path()))

@@ -195,7 +195,16 @@ def doctor() -> None:
     from aboard.connectors.google.store import TokenStore
 
     typer.echo(f"Aboard Agent {__version__}")
-    typer.echo("Providers: " + ", ".join(KNOWN_PROVIDERS))
+    from aboard.providers.base import ProviderError, resolve_provider
+
+    try:
+        provider = resolve_provider()
+    except ProviderError as exc:
+        typer.echo(f"Provider:  {exc}")
+    else:
+        typer.echo("Provider:  " + (
+            provider.describe() if provider else
+            "not configured (set ABOARD_PROVIDER + ABOARD_MODEL + key)"))
     typer.echo("Channels:  " + ", ".join(CHANNELS))
     typer.echo(f"Jobs:      {len(DEFAULT_JOBS)} default jobs")
     google = "connected" if TokenStore().connected else "not connected"

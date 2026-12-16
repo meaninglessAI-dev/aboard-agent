@@ -34,8 +34,8 @@ HISTORY_MESSAGES = 20
 
 SETUP_REPLY = (
     "I don't have an AI provider configured yet, so I can't chat. "
-    "Set ABOARD_PROVIDER (openai, deepseek, qwen, openrouter, groq, "
-    "ollama, or openai-compatible), ABOARD_MODEL, and your provider's "
+    "Set ABOARD_PROVIDER (openai, anthropic, deepseek, qwen, openrouter, "
+    "groq, ollama, or openai-compatible), ABOARD_MODEL, and your provider's "
     "API key env var, then restart. Commands like /today and /inbox "
     "work without a provider."
 )

@@ -35,7 +35,7 @@ def test_resolve_provider_env():
                                "ABOARD_MODEL": "llama3.1"})
     assert ollama.configured  # local: no key needed
     with pytest.raises(ProviderError):
-        resolve_provider({"ABOARD_PROVIDER": "anthropic"})
+        resolve_provider({"ABOARD_PROVIDER": "gemini"})
     with pytest.raises(ProviderError):
         resolve_provider({"ABOARD_PROVIDER": "nope"})
     with pytest.raises(ProviderError):
@@ -103,3 +103,59 @@ def test_chat_errors_never_leak_key():
     adapter2, _ = _adapter({"choices": []})
     with pytest.raises(ProviderError, match="no choices"):
         adapter2.chat([Message("user", "hi")])
+
+
+def test_anthropic_adapter_round_trip():
+    from aboard.providers.anthropic import AnthropicAdapter
+
+    captured = {}
+
+    def transport(url, headers, payload):
+        captured.update(url=url, headers=headers, payload=payload)
+        return {
+            "stop_reason": "tool_use",
+            "content": [
+                {"type": "text", "text": "Checking."},
+                {"type": "tool_use", "id": "toolu_1",
+                 "name": "calendar_list_today", "input": {"days": 1}},
+            ],
+            "usage": {"input_tokens": 10, "output_tokens": 5},
+        }
+
+    cfg = resolve_provider({"ABOARD_PROVIDER": "anthropic",
+                            "ABOARD_MODEL": "claude-test",
+                            "ANTHROPIC_API_KEY": "sk-ant-secret"})
+    adapter = AnthropicAdapter(cfg, transport=transport)
+    history = [
+        Message("system", "You are Aboard."),
+        Message("user", "today?"),
+        Message("assistant", "", tool_calls=[
+            ToolCall("toolu_0", "gmail.search", {"query": "invoice"})]),
+        Message("tool", "{}", tool_call_id="toolu_0", name="gmail.search"),
+        Message("tool", "{}", tool_call_id="toolu_0b", name="gmail.search"),
+    ]
+    result = adapter.chat(history, tools=TOOLS)
+    assert captured["url"] == "https://api.anthropic.com/v1/messages"
+    assert captured["headers"]["x-api-key"] == "sk-ant-secret"
+    assert captured["headers"]["anthropic-version"] == "2023-06-01"
+    payload = captured["payload"]
+    assert payload["system"] == "You are Aboard."
+    assert payload["max_tokens"] > 0
+    assert payload["tools"][0]["name"] == "calendar_list_today"
+    assert "input_schema" in payload["tools"][0]
+    # Consecutive tool results merged into one user message.
+    merged = payload["messages"][-1]
+    assert merged["role"] == "user" and len(merged["content"]) == 2
+    assert result.text == "Checking."
+    assert result.tool_calls == [ToolCall(
+        id="toolu_1", name="calendar.list_today", arguments={"days": 1})]
+
+
+def test_get_adapter_dispatches_anthropic():
+    from aboard.providers.anthropic import AnthropicAdapter
+    from aboard.providers.openai_compatible import get_adapter
+
+    adapter = get_adapter({"ABOARD_PROVIDER": "anthropic",
+                           "ABOARD_MODEL": "claude-test",
+                           "ANTHROPIC_API_KEY": "k"})
+    assert isinstance(adapter, AnthropicAdapter)

@@ -104,10 +104,11 @@ PRESETS: dict[str, tuple[str, str, bool]] = {
     "groq": ("https://api.groq.com/openai/v1", "GROQ_API_KEY", True),
     "ollama": ("http://localhost:11434/v1", "OLLAMA_API_KEY", False),
     "openai-compatible": ("", "ABOARD_API_KEY", True),
+    "anthropic": ("https://api.anthropic.com/v1", "ANTHROPIC_API_KEY", True),
 }
 
 # Providers whose native adapter is not built yet (Anthropic #22, Gemini later).
-NATIVE_LATER = {"anthropic", "gemini"}
+NATIVE_LATER = {"gemini"}
 
 
 def resolve_provider(env: dict | None = None) -> ResolvedProvider | None:
@@ -119,7 +120,7 @@ def resolve_provider(env: dict | None = None) -> ResolvedProvider | None:
     if name in NATIVE_LATER:
         raise ProviderError(
             f"Provider {name!r} needs its native adapter, which is not "
-            "built yet (Anthropic is issue #22). Use an OpenAI-compatible "
+            "built yet. Use an OpenAI-compatible "
             "provider for now: " + ", ".join(sorted(PRESETS)))
     if name not in PRESETS:
         raise ProviderError(

@@ -134,4 +134,8 @@ def get_adapter(env: dict | None = None,
     config = resolve_provider(env)
     if config is None:
         return None
+    if config.name == "anthropic":
+        from aboard.providers.anthropic import AnthropicAdapter
+
+        return AnthropicAdapter(config, transport=transport)
     return OpenAICompatibleAdapter(config, transport=transport)

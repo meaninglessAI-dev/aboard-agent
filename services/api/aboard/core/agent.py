@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -130,10 +131,45 @@ def _tool_result_text(result) -> str:
     return text
 
 
+_REMEMBER = re.compile(
+    r"^(?:please\s+)?remember(?:\s+that)?\s*[:\-]?\s+(.+)$",
+    re.IGNORECASE | re.DOTALL)
+_FORGET = re.compile(
+    r"^(?:please\s+)?forget(?:\s+that)?\s*[:\-]?\s+(.+)$",
+    re.IGNORECASE | re.DOTALL)
+
+
+def _memory_command(text: str) -> str | None:
+    """Deterministic remember/forget (#25): no model call, works with
+    no provider configured, and tool output can never become memory."""
+    from aboard.core.memory import MemoryError, MemoryStore
+
+    match = _REMEMBER.match(text.strip())
+    if match:
+        try:
+            fact = MemoryStore().add(match.group(1).strip().rstrip("."))
+        except MemoryError as exc:
+            return f"⚠️ {exc}"
+        return f"🧠 Remembered: {fact.text}"
+    match = _FORGET.match(text.strip())
+    if match:
+        try:
+            fact = MemoryStore().forget(match.group(1).strip().rstrip("."))
+        except MemoryError as exc:
+            return f"⚠️ {exc}"
+        return f"🧠 Forgotten: {fact.text}"
+    return None
+
+
 def run_turn(channel: str, text: str, adapter=None,
              store: ConversationStore | None = None) -> str:
     """Run one free-text turn and return the reply text."""
     store = store or ConversationStore()
+    memory_reply = _memory_command(text)
+    if memory_reply is not None:
+        store.append(channel, "user", text)
+        store.append(channel, "assistant", memory_reply)
+        return memory_reply
     if adapter is None:
         from aboard.providers.openai_compatible import get_adapter
 

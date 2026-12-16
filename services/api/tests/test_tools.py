@@ -14,7 +14,7 @@ class ToolRegistryTests(unittest.TestCase):
         self.assertEqual(names, {
             "calendar.list_today", "calendar.search", "calendar.create_event",
             "gmail.search", "gmail.read_thread", "gmail.create_draft",
-            "gmail.send",
+            "gmail.send", "memory.remember",
         })
         for schema in schemas:
             self.assertEqual(schema["parameters"]["type"], "object")

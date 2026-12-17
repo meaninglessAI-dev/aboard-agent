@@ -1,5 +1,5 @@
 """FastAPI app for the Aboard daemon."""
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 
 from aboard import __version__
 from aboard.channels import CHANNELS
@@ -244,3 +244,41 @@ def memory_forget(payload: dict) -> dict:
     except MemoryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {"forgotten": {"text": fact.text, "date": fact.date}}
+
+
+@app.post("/api/telegram/webhook")
+def telegram_webhook(payload: dict, request: Request) -> dict:
+    """Telegram webhook delivery (#16, optional VPS mode).
+
+    Verifies X-Telegram-Bot-Api-Secret-Token against
+    ABOARD_TELEGRAM_WEBHOOK_SECRET (constant-time), then routes the
+    single update exactly like polling does. 404 when webhook mode
+    is not configured, so polling deployments expose nothing.
+    """
+    import hmac
+
+    from fastapi import HTTPException
+
+    from aboard.channels.telegram import TelegramError, webhook_config
+
+    try:
+        config = webhook_config()
+    except TelegramError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    if config is None:
+        raise HTTPException(status_code=404, detail="webhook not configured")
+    _, secret = config
+    presented = request.headers.get("x-telegram-bot-api-secret-token", "")
+    if not hmac.compare_digest(presented, secret):
+        raise HTTPException(status_code=403, detail="bad secret token")
+    from aboard.channels.router import build_router
+    from aboard.channels.telegram import (
+        TelegramClient, bot_token, process_updates,
+    )
+
+    token = bot_token()
+    if not token:
+        raise HTTPException(status_code=500,
+                            detail="TELEGRAM_BOT_TOKEN not set")
+    process_updates([payload], TelegramClient(token), build_router())
+    return {"ok": True}

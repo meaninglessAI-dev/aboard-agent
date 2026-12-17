@@ -45,6 +45,24 @@ def bot_token() -> str | None:
     return os.environ.get("TELEGRAM_BOT_TOKEN") or None
 
 
+def webhook_config() -> tuple[str, str] | None:
+    """(url, secret) if webhook mode is configured, else None.
+
+    Both ABOARD_TELEGRAM_WEBHOOK_URL (public HTTPS, ending in
+    /api/telegram/webhook) and ABOARD_TELEGRAM_WEBHOOK_SECRET are
+    required together; the secret is verified on every delivery.
+    """
+    url = os.environ.get("ABOARD_TELEGRAM_WEBHOOK_URL") or ""
+    secret = os.environ.get("ABOARD_TELEGRAM_WEBHOOK_SECRET") or ""
+    if url and secret:
+        return url, secret
+    if url or secret:
+        raise TelegramError(
+            "Webhook mode needs both ABOARD_TELEGRAM_WEBHOOK_URL and "
+            "ABOARD_TELEGRAM_WEBHOOK_SECRET")
+    return None
+
+
 def split_message(text: str, limit: int = MAX_MESSAGE_LENGTH) -> list[str]:
     """Split long text into <=limit chunks, preferring line breaks."""
     if len(text) <= limit:
@@ -149,6 +167,19 @@ class TelegramClient:
             "chat_id": chat_id, "message_id": message_id,
             "text": split_message(text)[0],
         })
+
+    def set_webhook(self, url: str, secret_token: str) -> None:
+        self.call("setWebhook", {
+            "url": url,
+            "secret_token": secret_token,
+            "allowed_updates": ["message", "callback_query"],
+        })
+
+    def delete_webhook(self) -> None:
+        self.call("deleteWebhook", {})
+
+    def get_webhook_info(self) -> dict:
+        return self.call("getWebhookInfo")  # type: ignore[return-value]
 
     def set_my_commands(self, commands: list[tuple[str, str]]) -> None:
         self.call("setMyCommands", {"commands": [
@@ -301,6 +332,10 @@ def polling_loop(router: Router, client: TelegramClient | None = None,
         if not token:
             return
         client = TelegramClient(token)
+    try:
+        client.delete_webhook()  # polling and webhook are exclusive
+    except TelegramError:
+        pass
     offsets = offsets or OffsetStore()
     offset = offsets.get()
     while True:

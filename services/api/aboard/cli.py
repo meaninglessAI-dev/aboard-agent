@@ -47,13 +47,31 @@ def run(host: str = "127.0.0.1", port: int = 8000) -> None:
         from aboard.channels.router import COMMAND_MENU
         from aboard.channels.telegram import TelegramClient, TelegramError
 
+        client = TelegramClient(bot_token())
         try:
-            TelegramClient(bot_token()).set_my_commands(COMMAND_MENU)
+            client.set_my_commands(COMMAND_MENU)
         except TelegramError:
             pass  # menu registration is best-effort
-        typer.echo("Telegram: long polling started")
-        threading.Thread(
-            target=polling_loop, args=(build_router(),), daemon=True).start()
+        from aboard.channels.telegram import webhook_config
+
+        try:
+            webhook = webhook_config()
+        except TelegramError as exc:
+            typer.echo(f"Telegram: {exc}")
+            webhook = None
+        if webhook:
+            url, secret = webhook
+            try:
+                client.set_webhook(url, secret)
+                typer.echo(f"Telegram: webhook mode -> {url} "
+                           "(polling off; they are mutually exclusive)")
+            except TelegramError as exc:
+                typer.echo(f"Telegram: setWebhook failed: {exc}")
+        else:
+            typer.echo("Telegram: long polling started")
+            threading.Thread(
+                target=polling_loop, args=(build_router(),),
+                daemon=True).start()
     else:
         typer.echo("Telegram: TELEGRAM_BOT_TOKEN not set, channel off")
     uvicorn.run("aboard.main:app", host=host, port=port)

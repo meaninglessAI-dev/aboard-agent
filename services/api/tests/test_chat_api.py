@@ -37,3 +37,28 @@ def test_memory_api_round_trip(client):
         "DELETE", "/api/memory", json={"selector": "1"}).status_code == 200
     assert client.get("/api/memory").json()["facts"] == []
     assert client.post("/api/memory", json={"text": ""}).status_code == 422
+
+
+def test_webhook_not_configured_404(client, monkeypatch):
+    monkeypatch.delenv("ABOARD_TELEGRAM_WEBHOOK_URL", raising=False)
+    monkeypatch.delenv("ABOARD_TELEGRAM_WEBHOOK_SECRET", raising=False)
+    assert client.post("/api/telegram/webhook",
+                       json={"update_id": 1}).status_code == 404
+
+
+def test_webhook_secret_verified(client, monkeypatch):
+    monkeypatch.setenv("ABOARD_TELEGRAM_WEBHOOK_URL",
+                       "https://example.com/api/telegram/webhook")
+    monkeypatch.setenv("ABOARD_TELEGRAM_WEBHOOK_SECRET", "s3cret")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "token")
+    bad = client.post("/api/telegram/webhook", json={"update_id": 1},
+                      headers={"X-Telegram-Bot-Api-Secret-Token": "wrong"})
+    assert bad.status_code == 403
+    # Stranger message: routed, ignored, no Telegram call needed.
+    ok = client.post(
+        "/api/telegram/webhook",
+        json={"update_id": 2, "message": {
+            "text": "hello", "from": {"id": 99},
+            "chat": {"id": 99, "type": "private"}}},
+        headers={"X-Telegram-Bot-Api-Secret-Token": "s3cret"})
+    assert ok.status_code == 200 and ok.json() == {"ok": True}

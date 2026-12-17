@@ -105,3 +105,20 @@ class ProcessUpdatesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_webhook_client_calls():
+    from aboard.channels.telegram import TelegramClient
+
+    calls = []
+
+    def transport(method, payload):
+        calls.append((method, payload))
+        return {"ok": True, "result": True}
+
+    client = TelegramClient("token", transport=transport)
+    client.set_webhook("https://example.com/api/telegram/webhook", "s3cret")
+    client.delete_webhook()
+    assert calls[0][0] == "setWebhook"
+    assert calls[0][1]["secret_token"] == "s3cret"
+    assert calls[1][0] == "deleteWebhook"

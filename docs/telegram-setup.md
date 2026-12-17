@@ -152,3 +152,23 @@ only your account gets answers; everyone else is ignored.
 **Does it work behind NAT / at home?** Yes — long polling is an
 outbound connection from Aboard to Telegram. No public URL needed.
 (Webhook mode for VPS deployments is optional later work.)
+
+## Optional: webhook mode (VPS with public HTTPS)
+
+Long polling is the default and needs no public URL. If Aboard runs
+on a VPS behind public HTTPS, webhook delivery is available instead:
+
+```bash
+export ABOARD_TELEGRAM_WEBHOOK_URL="https://your-host.example/api/telegram/webhook"
+export ABOARD_TELEGRAM_WEBHOOK_SECRET="a-long-random-string"
+aboard run
+```
+
+On startup Aboard calls `setWebhook` with that secret; every
+delivery must carry it in the `X-Telegram-Bot-Api-Secret-Token`
+header (verified constant-time) or it is rejected. Routing is
+identical to polling. The two modes are mutually exclusive on
+Telegram's side: switching back is just unsetting the variables —
+polling startup deletes any webhook first. Keep the secret private;
+anyone who knows it can post fake updates to your endpoint (they
+still cannot command the agent without being the paired owner).

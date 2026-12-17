@@ -67,7 +67,7 @@ Remaining:
 - Dashboard Memory card + API (#27)
 - Memory guide + privacy note ([memory.md](memory.md)) (#28)
 
-Later milestones: Gemini native adapter (#29, optional), Discord
+Later milestones: Discord
 channel, social connectors + stats widgets, WhatsApp via the official
 Cloud API, optional Telegram webhook (#16).
 

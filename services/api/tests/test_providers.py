@@ -35,8 +35,6 @@ def test_resolve_provider_env():
                                "ABOARD_MODEL": "llama3.1"})
     assert ollama.configured  # local: no key needed
     with pytest.raises(ProviderError):
-        resolve_provider({"ABOARD_PROVIDER": "gemini"})
-    with pytest.raises(ProviderError):
         resolve_provider({"ABOARD_PROVIDER": "nope"})
     with pytest.raises(ProviderError):
         resolve_provider({"ABOARD_PROVIDER": "openai-compatible",
@@ -159,3 +157,52 @@ def test_get_adapter_dispatches_anthropic():
                            "ABOARD_MODEL": "claude-test",
                            "ANTHROPIC_API_KEY": "k"})
     assert isinstance(adapter, AnthropicAdapter)
+
+
+def test_gemini_adapter_round_trip():
+    from aboard.providers.gemini import GeminiAdapter
+
+    captured = {}
+
+    def transport(url, headers, payload):
+        captured.update(url=url, headers=headers, payload=payload)
+        return {
+            "candidates": [{"finishReason": "STOP", "content": {
+                "role": "model",
+                "parts": [{"functionCall": {
+                    "name": "calendar_list_today", "args": {"days": 1}}}]}}],
+            "usageMetadata": {"totalTokenCount": 12},
+        }
+
+    cfg = resolve_provider({"ABOARD_PROVIDER": "gemini",
+                            "ABOARD_MODEL": "gemini-test",
+                            "GEMINI_API_KEY": "goog-secret"})
+    adapter = GeminiAdapter(cfg, transport=transport)
+    history = [
+        Message("system", "You are Aboard."),
+        Message("user", "today?"),
+        Message("assistant", "", tool_calls=[
+            ToolCall("x", "gmail.search", {"query": "invoice"})]),
+        Message("tool", "{}", tool_call_id="x", name="gmail.search"),
+    ]
+    result = adapter.chat(history, tools=TOOLS)
+    assert captured["url"].endswith("/models/gemini-test:generateContent")
+    assert captured["headers"]["x-goog-api-key"] == "goog-secret"
+    payload = captured["payload"]
+    assert payload["systemInstruction"]["parts"][0]["text"] == "You are Aboard."
+    decls = payload["tools"][0]["functionDeclarations"]
+    assert decls[0]["name"] == "calendar_list_today"
+    roles = [c["role"] for c in payload["contents"]]
+    assert roles == ["user", "model", "user"]
+    assert result.tool_calls[0].name == "calendar.list_today"
+    assert result.tool_calls[0].arguments == {"days": 1}
+
+
+def test_get_adapter_dispatches_gemini():
+    from aboard.providers.gemini import GeminiAdapter
+    from aboard.providers.openai_compatible import get_adapter
+
+    adapter = get_adapter({"ABOARD_PROVIDER": "gemini",
+                           "ABOARD_MODEL": "gemini-test",
+                           "GEMINI_API_KEY": "k"})
+    assert isinstance(adapter, GeminiAdapter)

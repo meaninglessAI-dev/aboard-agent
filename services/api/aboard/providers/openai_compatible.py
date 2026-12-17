@@ -138,4 +138,8 @@ def get_adapter(env: dict | None = None,
         from aboard.providers.anthropic import AnthropicAdapter
 
         return AnthropicAdapter(config, transport=transport)
+    if config.name == "gemini":
+        from aboard.providers.gemini import GeminiAdapter
+
+        return GeminiAdapter(config, transport=transport)
     return OpenAICompatibleAdapter(config, transport=transport)

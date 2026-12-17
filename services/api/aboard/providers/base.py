@@ -105,10 +105,12 @@ PRESETS: dict[str, tuple[str, str, bool]] = {
     "ollama": ("http://localhost:11434/v1", "OLLAMA_API_KEY", False),
     "openai-compatible": ("", "ABOARD_API_KEY", True),
     "anthropic": ("https://api.anthropic.com/v1", "ANTHROPIC_API_KEY", True),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta",
+               "GEMINI_API_KEY", True),
 }
 
 # Providers whose native adapter is not built yet (Anthropic #22, Gemini later).
-NATIVE_LATER = {"gemini"}
+NATIVE_LATER: set[str] = set()
 
 
 def resolve_provider(env: dict | None = None) -> ResolvedProvider | None:

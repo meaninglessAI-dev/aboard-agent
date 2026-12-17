@@ -85,9 +85,9 @@ and how to forget.
 - **v0.1** — repo, vision/architecture docs, `AGENT.md`/`SKILL.md` loading design, dashboard shell, provider adapter interfaces, scheduler + CLI skeleton.
 - **v0.2** — Google Calendar + Gmail connectors, calendar/timetable/inbox/briefing widgets, agent tools, daily briefing job, approval-gated writes ✅ (verified on a real account).
 - **v0.3** — Telegram channel ✅ (commands, approval buttons, briefing push; verified with a real bot).
-- **v0.4** — agent loop + provider adapters ✅: free-text chat on Telegram, CLI, and dashboard; Anthropic native + OpenAI-compatible (OpenAI/DeepSeek/Qwen/OpenRouter/Groq/Ollama).
+- **v0.4** — agent loop + provider adapters ✅: free-text chat on Telegram, CLI, and dashboard; Anthropic + Gemini native, OpenAI-compatible (OpenAI/DeepSeek/Qwen/OpenRouter/Groq/Ollama).
 - **v0.5** — long-term memory ✅: human-readable `MEMORY.md`, remember/forget in chat, retrieval into every turn, dashboard Memory card ([guide](docs/memory.md)).
-- **Next** — Discord, social connectors + stats widgets, WhatsApp (official Cloud API), Gemini adapter.
+- **Next** — Discord, social connectors + stats widgets, WhatsApp (official Cloud API).
 - **Later** — more connectors, mobile, and BizBoard: a separate business-agent project (WhatsApp Business, business trend reports) built on the proven core.
 
 ## Contributing

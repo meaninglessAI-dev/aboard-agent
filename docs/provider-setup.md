@@ -38,6 +38,7 @@ aboard chat "what's on tomorrow?"
 | `qwen` | `DASHSCOPE_API_KEY` | Alibaba DashScope compatible mode |
 | `openrouter` | `OPENROUTER_API_KEY` | Many models behind one key |
 | `groq` | `GROQ_API_KEY` | |
+| `gemini` | `GEMINI_API_KEY` | Native generateContent adapter |
 | `ollama` | — (none) | Local; default `http://localhost:11434/v1` |
 | `openai-compatible` | `ABOARD_API_KEY` | Any compatible endpoint; requires `ABOARD_BASE_URL` |
 
@@ -46,9 +47,6 @@ for you. `ABOARD_BASE_URL` overrides a provider's default endpoint
 (useful for proxies, regional endpoints, or a remote Ollama).
 `ABOARD_MAX_TOKENS` caps Anthropic replies (default 4096).
 
-Google Gemini's native adapter is not built yet; until it lands,
-Gemini models are reachable through OpenRouter or another
-OpenAI-compatible gateway.
 
 ## Privacy — read this part
 

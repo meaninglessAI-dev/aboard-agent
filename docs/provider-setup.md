@@ -73,6 +73,9 @@ This is the honest trade-off of a bring-your-own-key agent:
 - **Keys are env-only.** Never stored in the database, never logged,
   never shown by `aboard doctor`.
 
+Retrieved long-term memory is part of that system prompt — see
+[memory.md](memory.md) for exactly what is sent and the opt-out.
+
 Telegram note: bot chats are not end-to-end encrypted, so chat
 content also transits Telegram's servers (see
 [telegram-setup.md](telegram-setup.md)).

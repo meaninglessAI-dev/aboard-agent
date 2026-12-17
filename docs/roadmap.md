@@ -57,9 +57,19 @@ Remaining:
 - Free-text chat on Telegram (off-thread + typing), CLI, and dashboard
 - Conversation history per channel (user + final reply only)
 
-Later milestones: Gemini native adapter, long-term memory, Discord
+## v0.5 — Long-term memory ✅
+
+- Human-readable `MEMORY.md` store + `aboard memory` CLI (#24)
+- Remember/forget in chat, deterministic; `memory.remember` tool
+  for owner-stated facts only (#25)
+- Retrieval into the system prompt: keyword (Latin + CJK bigrams),
+  relevant-then-recent within a budget, data-not-instructions (#26)
+- Dashboard Memory card + API (#27)
+- Memory guide + privacy note ([memory.md](memory.md)) (#28)
+
+Later milestones: Gemini native adapter (#29, optional), Discord
 channel, social connectors + stats widgets, WhatsApp via the official
-Cloud API.
+Cloud API, optional Telegram webhook (#16).
 
 ## Later
 

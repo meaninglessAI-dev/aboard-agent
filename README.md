@@ -6,7 +6,7 @@ Aboard Agent is an open-source, always-on personal agent with a real dashboard �
 
 Bring your own AI API key and use the model you prefer: ChatGPT, Claude, Gemini, DeepSeek, Qwen, a local model, or any OpenAI-compatible provider. Your agent is not locked to one AI company, and your data stays under your control.
 
-> Status: v0.4. Google Calendar + Gmail connectors, live dashboard widgets, agent tools, daily briefing job, approval-gated writes, the Telegram channel, and the agent loop (free-text chat on Telegram, CLI, and dashboard with your own AI API key) work today — verified against real Google and Telegram accounts, plus a zero-setup demo mode. See [docs/roadmap.md](docs/roadmap.md).
+> Status: v0.5. Google Calendar + Gmail connectors, live dashboard widgets, agent tools, daily briefing job, approval-gated writes, the Telegram channel, the agent loop (free-text chat on Telegram, CLI, and dashboard with your own AI API key), and long-term memory shared across channels work today — verified against real Google and Telegram accounts, plus a zero-setup demo mode. See [docs/roadmap.md](docs/roadmap.md).
 
 ## Why Aboard?
 
@@ -75,13 +75,19 @@ API key (or run a local Ollama model), set `ABOARD_PROVIDER` and
 `ABOARD_MODEL`, then `aboard chat`, message the bot, or use the
 dashboard chat card.
 
+Aboard also remembers: say "remember that …" in any channel and it
+is stored in `~/.aboard/MEMORY.md`, shared everywhere. See the
+[memory guide](docs/memory.md) for what is stored, what never is,
+and how to forget.
+
 ## Roadmap
 
-- **v0.1** — repo, vision/architecture docs, local chat + memory + `AGENT.md`/`SKILL.md` loading, dashboard shell, provider adapter interfaces, scheduler + CLI skeleton.
+- **v0.1** — repo, vision/architecture docs, `AGENT.md`/`SKILL.md` loading design, dashboard shell, provider adapter interfaces, scheduler + CLI skeleton.
 - **v0.2** — Google Calendar + Gmail connectors, calendar/timetable/inbox/briefing widgets, agent tools, daily briefing job, approval-gated writes ✅ (verified on a real account).
 - **v0.3** — Telegram channel ✅ (commands, approval buttons, briefing push; verified with a real bot).
 - **v0.4** — agent loop + provider adapters ✅: free-text chat on Telegram, CLI, and dashboard; Anthropic native + OpenAI-compatible (OpenAI/DeepSeek/Qwen/OpenRouter/Groq/Ollama).
-- **Next** — Discord, social connectors + stats widgets, WhatsApp (official Cloud API), Gemini adapter, long-term memory.
+- **v0.5** — long-term memory ✅: human-readable `MEMORY.md`, remember/forget in chat, retrieval into every turn, dashboard Memory card ([guide](docs/memory.md)).
+- **Next** — Discord, social connectors + stats widgets, WhatsApp (official Cloud API), Gemini adapter.
 - **Later** — more connectors, mobile, and BizBoard: a separate business-agent project (WhatsApp Business, business trend reports) built on the proven core.
 
 ## Contributing
